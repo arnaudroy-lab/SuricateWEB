@@ -46,8 +46,8 @@ test('téléphone : la frise de 90 jours et la page tiennent en largeur, de 320 
   }
 });
 
-test('téléphone : la barre du bas tient en largeur (icônes sur une ligne, liens secondaires masqués sur très petit écran) et la marque reste visible en haut', { skip, timeout: 90000 }, async () => {
-  for (const [width, count] of [[320, 2], [360, 2], [375, 4], [414, 4]]) {
+test('téléphone : la barre du bas tient en largeur (3 pages + Menu), le menu contient les icônes sur une ligne et la marque reste visible en haut', { skip, timeout: 90000 }, async () => {
+  for (const width of [320, 360, 375, 414]) {
     const { page, open } = await mobilePage(width);
     try {
       await open('#/', '.sidebar');
@@ -61,8 +61,25 @@ test('téléphone : la barre du bas tient en largeur (icônes sur une ligne, lie
         return { vw: innerWidth, maxRight: Math.max(...items.map((e) => Math.round(e.getBoundingClientRect().right))), icons, brand: box(brand), logo: box(brand.querySelector('img')), ver: ver ? box(ver) : null, name: brand.querySelector('.brand-name').textContent, shown: getComputedStyle(brand).display, firstTitle: Math.round(document.querySelector('.main h1').getBoundingClientRect().top), mainTop: main.top };
       })()`);
       assert.ok(bar.maxRight <= bar.vw, `${width}px : le dernier bouton de la barre (${bar.maxRight}px) est dans l'écran (${bar.vw}px)`);
-      assert.equal(bar.icons.length, count, `${width}px : ${count === 4 ? 'dépôt, documentation, thème et déconnexion visibles' : 'dépôt et documentation masqués, thème et déconnexion visibles'}`);
-      assert.equal(new Set(bar.icons.map((i) => i.top)).size, 1, `${width}px : les icônes sont sur une seule ligne`);
+      assert.equal(bar.icons.length, 0, `${width}px : la barre du bas ne montre plus d'icônes d'action (elles sont dans le menu)`);
+      // Le menu : fermé au départ ; ouvert, il montre tout (Telegram, dépôt, documentation, thème, déconnexion) sur une ligne et dans l'écran, même à 320 px.
+      assert.equal(await page.run(`getComputedStyle(document.querySelector('.more-panel')).display`), 'none', `${width}px : menu fermé au chargement`);
+      await page.run(`document.querySelector('.nav-more').click()`);
+      const more = await page.run(`(() => {
+        const box = (e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom), w: r.width }; };
+        const bar = box(document.querySelector('.sidebar'));
+        const panel = box(document.querySelector('.more-panel'));
+        const icons = [...document.querySelectorAll('.more-panel .side-actions a, .more-panel .side-actions button')].filter((e) => e.getBoundingClientRect().width > 0).map(box);
+        return { vw: innerWidth, expanded: document.querySelector('.nav-more').getAttribute('aria-expanded'), bar, panel, icons, tg: !!document.querySelector('.more-panel .tg-state') && document.querySelector('.more-panel .tg-state').getBoundingClientRect().width > 0 };
+      })()`);
+      assert.equal(more.expanded, 'true');
+      assert.equal(more.icons.length, 4, `${width}px : dépôt, documentation, thème et déconnexion dans le menu`);
+      assert.equal(new Set(more.icons.map((i) => i.top)).size, 1, `${width}px : les icônes du menu sont sur une seule ligne`);
+      assert.ok(more.icons.every((i) => i.left >= 0 && i.right <= more.vw), `${width}px : les icônes du menu sont dans l'écran`);
+      assert.ok(more.panel.left >= 0 && more.panel.right <= more.vw && more.panel.bottom <= more.bar.top + 1, `${width}px : le panneau est posé juste au-dessus de la barre du bas`);
+      assert.equal(more.tg, true, `${width}px : l'état de Telegram est dans le menu`);
+      await page.run(`document.querySelector('.nav-more').click()`);
+      assert.equal(await page.run(`getComputedStyle(document.querySelector('.more-panel')).display`), 'none', `${width}px : le bouton referme le menu`);
       assert.ok(bar.brand.top === 0 && bar.brand.right <= bar.vw && bar.brand.w >= bar.vw - 1, `${width}px : le bandeau de marque couvre le haut de l'écran`);
       assert.ok(bar.shown !== 'none' && bar.logo.w > 0 && /Suricate\s*Web/.test(bar.name), `${width}px : logo et nom visibles`);
       assert.ok(bar.ver && bar.ver.w > 0 && bar.ver.right <= bar.vw, `${width}px : la version est visible et dans l'écran`);

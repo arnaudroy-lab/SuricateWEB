@@ -139,6 +139,11 @@ a.btn:hover { text-decoration: none; }
 .dot.crit { background: var(--crit); }
 .dot.warn { background: var(--warn); }
 .side-actions { display: flex; gap: 6px; }
+/* Panneau « Menu » : au bureau il n'a pas de boîte (ses enfants restent dans la colonne de la barre latérale, dans l'ordre d'avant : forfait, Telegram, langue, icônes) ; le bouton n'existe que sur téléphone. */
+.more-panel { display: contents; }
+.nav .nav-more { display: none; }
+.side-foot .lang-select { order: 2; }
+.side-foot .side-actions { order: 3; }
 .main { min-width: 0; padding: 28px clamp(16px, 3.2vw, 44px) 60px; max-width: 100%; width: 100%; }
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
 .page-head p { color: var(--muted); margin-top: 4px; }
@@ -717,7 +722,7 @@ textarea.input { height: auto; }
   .shell { grid-template-columns: 1fr; padding: 0; }
   /* Barre du bas : le verre est conservé, mais sans le défilement ni le débordement de la barre latérale de bureau. */
   .sidebar { position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: auto; max-height: none; overflow: visible; flex-direction: row; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--sw-glass-border); border-radius: 20px 20px 0 0; z-index: 40; }
-  .side-foot .tg-state, .side-foot .plan-box { display: none; } /* la barre du bas reste réservée à la navigation */
+  .side-foot > .tg-state, .side-foot > .plan-box { display: none; } /* la barre du bas reste réservée à la navigation (les pages de compte hébergées, sans panneau « Menu », gardent ce comportement) */
   /* Marque (logo, nom, version) : un bandeau de verre fixé en haut de l'écran. Le verre de la barre du bas passe sur un pseudo-élément, car un
      backdrop-filter sur la barre elle-même en ferait le repère des éléments « fixed » qu'elle contient : le bandeau ne pourrait plus se caler
      en haut de la fenêtre. Ce CSS est partagé avec les pages de compte de la version hébergée, qui reprennent le même balisage. */
@@ -751,15 +756,29 @@ textarea.input { height: auto; }
   .nav { min-width: 0; }
   .ub { gap: 1px; } /* 90 jours : 2 px de minimum par barre dépasseraient de l'écran d'un téléphone */
 }
-/* Téléphone : la barre du bas doit tenir en largeur (3 pages + 4 icônes). */
+/* Téléphone : la barre du bas = 3 pages + « Menu ». Le panneau (forfait et jauge, liens de compte, Telegram, dépôt, documentation, thème, déconnexion) s'ouvre
+   juste au-dessus d'elle : il est l'enfant de la barre fixe, donc « bottom: 100% » le cale sur son bord haut, quelle que soit sa hauteur. */
+@media (max-width: 860px) {
+  .nav .nav-more { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 6px 12px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--sw-text-2, var(--text-2)); font: inherit; font-size: 11.5px; font-weight: 550; cursor: pointer; }
+  .nav .nav-more .ic { font-size: 18px; }
+  .nav .nav-more:hover { background: var(--sw-hover, var(--surface-2)); }
+  .nav .nav-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .sidebar.more-open .nav-more { background: var(--sw-nav-active, var(--accent-soft)); border-color: var(--sw-glass-border, transparent); color: var(--sw-nav-active-fg, var(--accent-ink)); }
+  .more-panel { display: none; position: absolute; left: 0; right: 0; bottom: 100%; z-index: 2; flex-direction: column; gap: 10px; max-height: calc(100vh - 150px); overflow-y: auto; padding: 14px 16px 12px; border-top: 1px solid var(--border); border-radius: 16px 16px 0 0; background: var(--surface); box-shadow: 0 -12px 28px rgba(0, 0, 0, .22); }
+  .sidebar.more-open .more-panel { display: flex; }
+  .more-panel .plan-box { padding: 12px 14px; }
+  .more-panel .plan-box a { display: flex; align-items: center; min-height: 40px; }
+  .more-panel .tg-state { min-height: 44px; }
+  .more-panel .side-actions { justify-content: space-around; gap: 8px; }
+  .more-panel .side-actions .btn { width: 44px; height: 44px; }
+}
+/* Téléphone : la barre du bas doit tenir en largeur (3 pages + « Menu »). */
 @media (max-width: 480px) {
   .nav a { padding: 6px 8px; }
+  .nav .nav-more { padding: 6px 8px; }
   .side-actions { gap: 2px; }
   .seg { max-width: 100%; flex-wrap: wrap; }
   .seg button { padding: 5px 9px; }
-}
-@media (max-width: 360px) {
-  .side-actions a.ext { display: none; } /* dépôt et documentation : accessibles depuis un écran plus large */
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media (max-width: 860px) { .sidebar::before, .brand { background: var(--sw-glass-modal); } }

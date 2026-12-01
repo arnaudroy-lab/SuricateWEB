@@ -699,5 +699,6 @@
  "Coupe tous les envois Slack sans perdre la configuration.": "Stops all Slack messages without losing the configuration.",
  "Slack ne reçoit pas de capture d'écran ni de bouton « Marquer comme lu » : ils restent propres à Telegram.": "Slack gets no screenshot and no “Mark as read” button: those stay specific to Telegram.",
  "Documentation": "Documentation",
- "ex. Mise à jour du thème": "e.g. Theme update"
+ "ex. Mise à jour du thème": "e.g. Theme update",
+ "Menu": "Menu"
 }

@@ -48,6 +48,7 @@ const ICONS = {
   checkCircle: '<circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/>',
   alert: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   x: '<path d="M18 6L6 18M6 6l12 12"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>',
   server: '<rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/>',
@@ -287,18 +288,23 @@ function mountShell() {
       h('aside', { class: 'sidebar' },
         h('div', { class: 'brand' }, h('div', { class: 'logo' }, h('img', { src: '/icon-192.png', alt: '', width: 34, height: 34 })),
           h('div', {}, h('div', { class: 'brand-name' }, h('span', {}, ...brandName()), app.version ? h('span', { class: 'ver', title: tr('Version {version}', { version: app.version }) }, `v${app.version}`) : null), h('small', {}, tr('Surveillance de sites')))),
-        h('nav', { class: 'nav' }, nav(appHref(), 'dashboard', tr('Sites'), 'sites'), nav(appHref('alertes'), 'bell', tr('Alertes'), 'alertes'), nav(appHref('reglages'), 'settings', tr('Réglages'), 'reglages')),
+        h('nav', { class: 'nav' }, nav(appHref(), 'dashboard', tr('Sites'), 'sites'), nav(appHref('alertes'), 'bell', tr('Alertes'), 'alertes'), nav(appHref('reglages'), 'settings', tr('Réglages'), 'reglages'),
+          // Téléphone seulement (CSS) : ouvre le panneau « Menu » qui reprend ce que la barre du bas ne montre pas (forfait, liens de compte, Telegram, thème, déconnexion…).
+          h('button', { class: 'nav-more', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'more-panel', onclick: () => toggleMore() }, ic('menu'), h('span', {}, tr('Menu')))),
         h('div', { class: 'side-foot' },
+          // Panneau « Menu » : forfait et jauge, liens de compte, état de Telegram, liens externes, thème et déconnexion. Au bureau il n'a pas de boîte (display: contents) :
+          // tout reste dans la barre latérale ; sur téléphone (≤ 860 px) la barre du bas ne montre que la navigation, et ce panneau s'ouvre au-dessus d'elle par le bouton « Menu ».
+          h('div', { class: 'more-panel', id: 'more-panel' },
           // Forfait et jauge : calés juste au-dessus de l'indicateur Telegram, en bas de la barre latérale.
           h('div', { id: 'plan-box', class: 'plan-box', hidden: true }),
           h('a', { class: 'tg-state', href: appHref('reglages') }, h('span', { class: `dot ${tgOk || slackOk ? 'ok' : ''}` }), tgOk ? (slackOk ? tr('Telegram et Slack actifs') : tr('Telegram actif')) : slackOk ? tr('Slack actif') : tr('Telegram non configuré')),
-          langSelect(),
           h('div', { class: 'side-actions' },
             // Liens externes : nouvel onglet, sans transmettre l'adresse de cette page (noopener, noreferrer)
             app.repoUrl ? h('a', { class: 'btn ghost icon sm ext', href: app.repoUrl, target: '_blank', rel: 'noopener noreferrer', title: tr('Dépôt GitHub'), 'aria-label': tr('Dépôt GitHub (nouvel onglet)') }, ic('github')) : null,
             app.docsUrl ? h('a', { class: 'btn ghost icon sm ext', href: docsHref(app), target: '_blank', rel: 'noopener noreferrer', title: app.docsLangs?.length ? tr('Documentation') : tr('Documentation (README)'), 'aria-label': tr('Documentation (nouvel onglet)') }, ic('book')) : null,
             h('button', { class: 'btn ghost icon sm', title: tr('Changer de thème'), 'aria-label': tr('Changer de thème'), onclick: toggleTheme }, ic(isDark() ? 'sun' : 'moon')),
-            S.auth?.required ? h('button', { class: 'btn ghost icon sm', title: tr('Se déconnecter'), 'aria-label': tr('Se déconnecter'), onclick: guard(async () => { await api('/logout', { method: 'POST' }); S.auth.authenticated = false; boot(); }) }, ic('logout')) : null))),
+            S.auth?.required ? h('button', { class: 'btn ghost icon sm', title: tr('Se déconnecter'), 'aria-label': tr('Se déconnecter'), onclick: guard(async () => { await api('/logout', { method: 'POST' }); S.auth.authenticated = false; boot(); }) }, ic('logout')) : null)),
+          langSelect())),
       h('main', { class: 'main', id: 'view' })));
   updateNav();
   paintPlanBox();
@@ -377,7 +383,22 @@ function go(path = '') {
   history.pushState(null, '', appHref(path));
   navigated();
 }
-function navigated() { S.open.clear(); route(); window.scrollTo(0, 0); refreshPlan(); }
+function navigated() { closeMore(); S.open.clear(); route(); window.scrollTo(0, 0); refreshPlan(); }
+// Panneau « Menu » (téléphone) : s'ouvre au-dessus de la barre du bas ; se ferme par le bouton, Échap, un clic à côté ou un changement de page.
+function setMore(open) {
+  const bar = document.querySelector('.sidebar');
+  if (!bar) return;
+  bar.classList.toggle('more-open', open);
+  bar.querySelector('.nav-more')?.setAttribute('aria-expanded', String(open));
+}
+const toggleMore = () => setMore(!document.querySelector('.sidebar.more-open'));
+function closeMore({ focus = false } = {}) {
+  if (!document.querySelector('.sidebar.more-open')) return;
+  setMore(false);
+  if (focus) document.querySelector('.nav-more')?.focus();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMore({ focus: true }); });
+document.addEventListener('click', (e) => { if (!(e.target instanceof Element) || !e.target.closest('.sidebar')) closeMore(); });
 /**
  * Adresses d'origine ramenées à la forme courante, sans recharger : une ancre « #/sites/3 » (signet, application installée avant /app), et « / »
  * ou « /index.html » (installation autonome, où l'application est servie à la racine). Un changement d'ancre fait de même.

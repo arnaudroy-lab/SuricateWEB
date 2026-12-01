@@ -63,7 +63,7 @@ Les mêmes alertes peuvent aussi arriver dans un **canal Slack** (webhook entran
 
 ### Thème sombre et mobile
 
-L'interface suit le thème du système (bouton lune / soleil dans la barre latérale) et s'adapte aux petits écrans : la barre latérale devient une barre de navigation en bas. Sur téléphone, les onglets d'un site défilent : un dégradé et une flèche indiquent qu'il en reste, et l'onglet ouvert est toujours amené à l'écran.
+L'interface suit le thème du système (bouton lune / soleil dans la barre latérale) et s'adapte aux petits écrans : la barre latérale devient une barre de navigation en bas (Sites, Alertes, Réglages, **Menu**). Le bouton **Menu** ouvre un panneau au-dessus d'elle qui reprend tout ce que la barre latérale du bureau affiche en plus : le forfait et la jauge d'usage avec les liens de compte (version hébergée), l'état de Telegram, le dépôt et la documentation, le thème et la déconnexion. Il se ferme par le bouton, la touche Échap, un clic à côté ou un changement de page. Sur téléphone, les onglets d'un site défilent : un dégradé et une flèche indiquent qu'il en reste, et l'onglet ouvert est toujours amené à l'écran.
 
 | Thème sombre | Mobile |
 |---|---|
