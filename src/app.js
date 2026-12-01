@@ -36,6 +36,8 @@
 //                     Une erreur du gestionnaire ou de l'authentification ne bloque jamais l'application : elle est servie.
 //     homePaths,      adresses (en plus de « / ») pour lesquelles `home` est aussi appelé, ex. ['/en', '/en/'] pour une page d'accueil par langue ; `path` le dit.
 //                     Pour ces adresses, `home` doit répondre ou rediriger : le cœur n'a pas de fichier à y servir (404 sinon).
+//     fallback,       async ({ req, res, path }) → booléen : appelé pour un GET ou HEAD (hors /api/) qui ne correspond à AUCUN fichier de public/ ni à /app, juste avant le 404.
+//                     Renvoie true s'il a répondu (ex. des pages de contenu créées en base). Une erreur est journalisée et donne le 404 habituel.
 //     root,           racine du cœur (public/, package.json) ; défaut : celle de ce dépôt
 //   });
 //   await app.listen(3000, '127.0.0.1');
@@ -100,6 +102,7 @@ export function createApp({
   capabilities = {},
   home = null,
   homePaths = [],
+  fallback = null,
   root = CORE_ROOT,
 } = {}) {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -162,7 +165,7 @@ export function createApp({
 
   // ───────────── Serveur ─────────────
 
-  const serveStatic = createStaticHandler(join(root, 'public'));
+  const serveStatic = createStaticHandler(join(root, 'public'), { fallback });
   const serveStatusPage = createStatusPageHandler({ clientIp });
 
   const server = http.createServer(async (req, res) => {

@@ -11,8 +11,13 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 export const APP_PATH = '/app';
 export const isAppPath = (pathname) => pathname === APP_PATH || pathname.startsWith(`${APP_PATH}/`);
 
-export function createStaticHandler(publicDir) {
+/**
+ * @param fallback  facultatif : `async ({ req, res, path }) → booléen`, appelé pour un GET ou HEAD dont AUCUN fichier de public/ ne correspond, avant le 404.
+ *                  Renvoie true s'il a répondu (ex. une page de contenu créée en base par la version hébergée). Une erreur est journalisée et donne le 404.
+ */
+export function createStaticHandler(publicDir, { fallback = null } = {}) {
   return async function serveStatic(req, res, pathname) {
+    const asked = pathname;
     if (isAppPath(pathname)) pathname = '/';
     let rel = normalize(decodeURIComponent(pathname)).replace(/^([/\\])+/, '');
     if (!rel || rel.endsWith('/')) rel += 'index.html';
@@ -36,6 +41,11 @@ export function createStaticHandler(publicDir) {
       });
       res.end(buf);
     } catch {
+      if (fallback && (req.method === 'GET' || req.method === 'HEAD')) {
+        let answered = false;
+        try { answered = !!(await fallback({ req, res, path: asked })); } catch (e) { console.error('[fallback]', e.message); }
+        if (answered || res.headersSent) return;
+      }
       send(res, 404, { error: 'Introuvable' });
     }
   };

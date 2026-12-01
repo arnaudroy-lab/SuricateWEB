@@ -360,6 +360,32 @@ test("/app : l'application à une adresse stable, avec ou sans home, jamais inde
   }
 });
 
+test('fallback : appelé pour une adresse sans fichier, jamais pour les fichiers ni /api/ ni /app ; false ou erreur = 404', async () => {
+  const seen = [];
+  const fallback = async ({ res, path }) => {
+    seen.push(path);
+    if (path === '/boom') throw new Error('panne');
+    if (!path.startsWith('/guide/')) return false;
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end(`page ${path}`);
+    return true;
+  };
+  const { call, base } = await start({ auth: fakeAuth(), fallback });
+  assert.equal((await call('GET', '/guide/defiguration')).text, 'page /guide/defiguration');
+  assert.equal((await fetch(`${base}/guide/x`, { method: 'HEAD' })).status, 200, 'HEAD aussi');
+  assert.equal((await call('GET', '/inconnue')).status, 404, 'false : 404 habituel');
+  assert.equal((await call('GET', '/boom')).status, 404, 'une erreur donne le 404, sans planter');
+  const before = seen.length;
+  assert.equal((await call('GET', '/style.css')).status, 200);
+  assert.equal((await call('GET', '/app')).status, 200);
+  assert.equal((await call('GET', '/app/sites/3')).status, 200);
+  assert.equal((await call('GET', '/api/inconnue')).status, 404);
+  assert.equal(seen.length, before, 'les fichiers, /app et /api/ ne passent pas par fallback');
+  const n = seen.length;
+  await fetch(`${base}/guide/x`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(seen.length, n, 'un POST ne passe pas par fallback');
+});
+
 test('homePaths : home est aussi appelé pour ces adresses (page d\'accueil par langue), avec `path`', async () => {
   const seen = [];
   const home = async ({ res, path }) => { seen.push(path); res.writeHead(200, { 'content-type': 'text/html' }); res.end(`accueil ${path}`); return true; };

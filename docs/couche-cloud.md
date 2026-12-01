@@ -224,6 +224,10 @@ Sans ces clés (cœur auto-hébergé), rien n'est affiché.
 - Les liens d'alerte (Telegram, Slack) pointent vers `/app/sites/<id>` depuis 1.45.0 (`/app#/sites/<id>` pour 1.44.x).
 - Le service worker de l'application met `/app` en cache (et non plus « / ») : hors ligne, un compte qui a déjà ouvert l'application la retrouve, sans jamais recevoir la page de présentation à sa place.
 
+### 3.10 bis `fallback`
+
+`fallback({ req, res, path }) → booléen` (depuis 1.46.0) : appelé pour un `GET` ou `HEAD` hors `/api/` qui ne correspond à **aucun fichier** de `public/` (ni à `/app`, ni à une adresse de `home`/`homePaths`), juste avant le 404. Renvoyer `true` signifie « j'ai répondu » ; `false`, le cœur répond 404 comme sans cette option. C'est le point d'entrée des **pages créées dynamiquement** par la couche hébergée (contenu éditorial en base) : contrairement à `homePaths`, dont la liste est fixe au démarrage, `fallback` voit toute adresse inconnue. Il n'est pas appelé pour les fichiers de `public/` (aucun surcoût sur l'application) ; une erreur est journalisée et donne le 404.
+
 ### 3.11 `extension` — une fonction métier ajoutée au cœur
 
 Une couche hébergée peut ajouter une fonction que le cœur ne connaît pas (par exemple un connecteur qui interroge un service distant sur chaque site). Le cœur n'en embarque aucune : `createApp({ extension })` reçoit un objet de **crochets**, tous facultatifs, définis et documentés en tête de `src/extension.js`.
