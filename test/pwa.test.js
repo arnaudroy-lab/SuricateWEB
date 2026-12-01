@@ -31,7 +31,8 @@ test('manifest : lié dans le head et servi comme manifeste web', async () => {
   assert.match(man.headers.get('content-type'), /^application\/manifest\+json/);
   const json = JSON.parse(man.text);
   assert.equal(json.short_name, 'SuricateWeb');
-  assert.equal(json.start_url, '/');
+  assert.equal(json.start_url, '/app', "l'application installée s'ouvre à /app, adresse stable même quand « / » sert une page de présentation");
+  assert.equal(json.scope, '/');
   assert.equal(json.display, 'standalone');
   assert.equal(json.lang, 'fr');
   assert.ok(json.icons.some((i) => i.sizes === '192x192' && i.type === 'image/png'));
@@ -42,5 +43,6 @@ test('manifest : lié dans le head et servi comme manifeste web', async () => {
     assert.equal(res.status, 200, path);
   }
   assert.match((await srv.get('/sw.js')).text, /addEventListener\('fetch'/);
+  assert.match((await srv.get('/sw.js')).text, /SHELL = \['\/app'/, 'la coque est mise en cache sous /app');
   assert.match((await srv.get('/icon-192.png')).headers.get('content-type'), /^image\/png/);
 });

@@ -59,9 +59,9 @@ const settings = (over = {}, tgOver = {}) => ({ baseUrl: 'https://suricateweb.ex
 const buttons = (m) => (m.reply_markup?.inline_keyboard ?? [[]])[0];
 
 test('adresse du bouton : publique seulement, jamais localhost ni réseau privé', () => {
-  assert.equal(tg.siteLink('https://suricateweb.exemple.com', 7), 'https://suricateweb.exemple.com/#/sites/7');
-  assert.equal(tg.siteLink('https://exemple.com/outils/suricateweb/', 7), 'https://exemple.com/outils/suricateweb/#/sites/7', 'installation dans un sous-dossier');
-  assert.equal(tg.siteLink('http://suricateweb.exemple.com:8080', 7), 'http://suricateweb.exemple.com:8080/#/sites/7');
+  assert.equal(tg.siteLink('https://suricateweb.exemple.com', 7), 'https://suricateweb.exemple.com/app#/sites/7');
+  assert.equal(tg.siteLink('https://exemple.com/outils/suricateweb/', 7), 'https://exemple.com/outils/suricateweb/app#/sites/7', 'installation dans un sous-dossier');
+  assert.equal(tg.siteLink('http://suricateweb.exemple.com:8080', 7), 'http://suricateweb.exemple.com:8080/app#/sites/7');
   for (const bad of ['', null, 'ftp://x.com', 'suricateweb.exemple.com', 'http://localhost:3000', 'http://127.0.0.1:3000', 'http://192.168.1.20', 'http://10.0.0.4', 'http://172.20.1.1', 'http://nas.local', 'http://suricateweb', 'http://[::1]:3000', 'javascript:alert(1)']) {
     assert.equal(tg.siteLink(bad, 7), null, `refusé : ${bad}`);
   }
@@ -72,7 +72,7 @@ test('clavier : « Marquer comme lu » + « Ouvrir », sans doublon du lien dans
   assert.deepEqual(kb.row.map((b) => b.text), ['✓ Marquer comme lu', 'Ouvrir dans SuricateWeb']);
   assert.equal(kb.row[0].callback_data, 'lu:5:12', 'jusqu’à la plus récente alerte du message');
   assert.ok(Buffer.byteLength(kb.row[0].callback_data) <= 64);
-  assert.equal(kb.row[1].url, 'https://suricateweb.exemple-societe.com/#/sites/5');
+  assert.equal(kb.row[1].url, 'https://suricateweb.exemple-societe.com/app#/sites/5');
   assert.equal(kb.link, true);
   assert.doesNotMatch(tg.buildMessage(watch, [alert(10)], settings(), { link: !kb.link }), /Ouvrir dans SuricateWeb/);
   assert.match(tg.buildMessage(watch, [alert(10)], settings()), /Ouvrir dans SuricateWeb/, 'comportement historique conservé sans boutons');

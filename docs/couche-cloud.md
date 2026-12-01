@@ -219,8 +219,9 @@ Sans ces clés (cœur auto-hébergé), rien n'est affiché.
 - Une erreur du gestionnaire **ou** de l'authentification ne bloque jamais l'application : elle est servie (et l'identité transmise est alors `null`).
 - **`homePaths`** (depuis 1.27.0) : liste d'adresses supplémentaires (ex. `['/en', '/en/']`) pour lesquelles `home` est aussi appelé, avec `path` dans ses arguments : une page d'accueil par langue. Le cœur n'a rien à servir à ces adresses : le gestionnaire doit y répondre (ou rediriger), sans quoi c'est un 404.
 - La réponse à « / » dépend de la session : le cœur pose `Vary: Cookie` dès que `home` est défini. Le gestionnaire doit répondre avec `Cache-Control: no-cache` (ou `private`).
-- `/index.html` reste l'application, avec ou sans session : c'est l'adresse à donner à un bouton « Se connecter » de la page d'accueil.
-- Le service worker de l'application met « / » en cache : hors ligne, un visiteur qui a déjà ouvert l'application peut retrouver celle-ci à la place de la page. Sans conséquence (l'application ne fonctionne pas hors ligne).
+- **`/app`** (depuis 1.44.0) sert l'application, avec ou sans `home`, avec ou sans session : c'est **l'adresse stable de l'application**, à donner à un bouton « Se connecter », aux liens d'alerte et au manifeste (`start_url`). `/app/` est un alias ; l'application y est servie avec `x-robots-tag: noindex`. Une couche hébergée qui réserve « / » à sa page de présentation peut rediriger les comptes connectés vers `/app` depuis `home`, et ajouter `/index.html` à `homePaths` pour le rediriger aussi (le cœur continue sinon de l'y servir, pour les installations existantes).
+- Les liens d'alerte (Telegram, Slack) pointent vers `/app#/sites/<id>` depuis 1.44.0 (`/#/sites/<id>` fonctionne toujours : un lien déjà envoyé n'est pas cassé).
+- Le service worker de l'application met `/app` en cache (et non plus « / ») : hors ligne, un compte qui a déjà ouvert l'application la retrouve, sans jamais recevoir la page de présentation à sa place.
 
 ### 3.11 `extension` — une fonction métier ajoutée au cœur
 

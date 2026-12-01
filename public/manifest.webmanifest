@@ -3,7 +3,7 @@
   "name": "SuricateWeb — Surveillance de sites",
   "short_name": "SuricateWeb",
   "description": "Surveillance de sites web : défiguration, disponibilité, domaine et mises à jour.",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "lang": "fr",

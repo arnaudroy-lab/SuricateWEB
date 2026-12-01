@@ -340,6 +340,20 @@ test('home : appelé pour GET et HEAD « / » seulement ; /index.html reste l\'a
   assert.equal(calls, 1, 'POST « / » ne passe pas par home');
 });
 
+test("/app : l'application à une adresse stable, avec ou sans home, jamais indexable", async () => {
+  const home = async ({ res }) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('accueil'); return true; };
+  for (const opts of [{ auth: fakeAuth() }, { auth: fakeAuth(), home }]) {
+    const { call } = await start(opts);
+    for (const path of ['/app', '/app/']) {
+      const r = await call('GET', path);
+      assert.equal(r.status, 200, path);
+      assert.match(r.text, /<div id="app">/, `${path} sert l'application`);
+      assert.equal(r.headers.get('x-robots-tag'), 'noindex', `${path} : l'application n'est pas indexée`);
+    }
+    assert.equal((await call('GET', '/app/autre')).status, 404, 'seules /app et /app/ sont des alias');
+  }
+});
+
 test('homePaths : home est aussi appelé pour ces adresses (page d\'accueil par langue), avec `path`', async () => {
   const seen = [];
   const home = async ({ res, path }) => { seen.push(path); res.writeHead(200, { 'content-type': 'text/html' }); res.end(`accueil ${path}`); return true; };
