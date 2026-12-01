@@ -113,7 +113,7 @@ test('sécurité du compte : mot de passe, connexions, activation puis retrait d
   const port = await app.listen(0, '127.0.0.1');
   let page;
   try {
-    page = await openPage(`http://127.0.0.1:${port}/#/reglages`);
+    page = await openPage(`http://127.0.0.1:${port}/app/reglages`);
     await page.run(HELPERS);
     await page.run(`T.until(() => T.text('#account-security h2') === 'Sécurité du compte' && T.text('#account-security')?.includes('marie@exemple.fr'))`);
     // Pas de carte « identifiant défini dans le .env » : ici l'identité vient du fournisseur.

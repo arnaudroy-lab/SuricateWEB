@@ -83,7 +83,7 @@ test('interface des groupes : poignées, glisser-déposer, clavier, filtre, pers
     assert.equal(await run(`document.activeElement?.dataset?.kind + ':' + document.activeElement.closest('.site')?.querySelector('.n').textContent`), 'site:Bravo', 'le focus suit le site déplacé');
     assert.match(await run(`document.querySelector('[aria-live]').textContent`), /« Bravo » : position 1 sur 2, groupe « Clients »/);
     await run(`T.key(document.activeElement, 'Enter')`);
-    assert.equal(await run('location.hash'), '', 'Entrée sur la poignée n\'ouvre pas la page du site');
+    assert.equal(await run('location.pathname'), '/app', 'Entrée sur la poignée n\'ouvre pas la page du site');
 
     // 6. Groupe replié : il accepte un dépôt sur son en-tête ; l'état replié est mémorisé par le serveur.
     await run(`(T.sec('Interne').querySelector('.gtoggle').click(), T.wait(400))`);

@@ -82,7 +82,7 @@ test('accès limité (invité) : liens du compte remplacés par ceux de l\'utili
     const shown = (sel) => page.run(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.offsetParent !== null; })()`);
     assert.equal(await shown('[data-nav=reglages]'), false, 'pas de Réglages');
     assert.equal(await shown('.tg-state'), false, 'pas d\'indicateur Telegram');
-    await page.run(`location.hash = '#/sites/${w.id}'`);
+    await page.run(`history.pushState(null, '', '/app/sites/${w.id}'); dispatchEvent(new PopStateEvent('popstate'))`);
     await page.run("T.until(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Vérifier maintenant')))");
     const visible = (label) => page.run(`[...document.querySelectorAll('button, a')].some((b) => b.textContent.trim() === ${JSON.stringify(label)} && b.offsetParent !== null)`);
     assert.equal(await visible('Vérifier maintenant'), true, 'lire et lancer un contrôle restent possibles');
@@ -111,7 +111,7 @@ test('forfait illimité : pas de barre, « illimité » ; sans capacités : rien
 test('captures hors forfait : expliquées sur la fiche du site, sans « navigateur introuvable »', { skip, timeout: 90000 }, async (t) => {
   const w = await dbm.createWatch({ name: 'Sans captures', url: 'https://exemple.invalid/', interval: 60, config: { checks: { dns: false, tls: false, rdap: false } } });
   await withPage(t, { entitlements: { check() {}, limits: () => ({ screenshots: false }) } }, async (page) => {
-    await page.run(`location.hash = '#/sites/${w.id}'`);
+    await page.run(`history.pushState(null, '', '/app/sites/${w.id}'); dispatchEvent(new PopStateEvent('popstate'))`);
     await page.run("T.until(() => /Non incluses dans votre forfait/.test(document.body.textContent))");
     assert.ok(!/Navigateur introuvable/.test(await page.run('document.body.textContent')));
   });
@@ -136,7 +136,7 @@ test('boutons par groupe et par site : annoncés par le serveur (scopeLinks), r�
       [`/ok?scope=group&id=${g.id}`, 'Icône inconnue de ce groupe'],
     ], 'ni « javascript: » ni un autre site ; un paramètre existant est conservé');
     assert.equal(await page.run("document.querySelector('.grp-actions a[href*=\"scope=group\"] svg') !== null"), true, 'une icône, jamais de HTML venu du serveur');
-    await page.run(`location.hash = '#/sites/${w.id}'`);
+    await page.run(`history.pushState(null, '', '/app/sites/${w.id}'); dispatchEvent(new PopStateEvent('popstate'))`);
     await page.run("T.until(() => [...document.querySelectorAll('.actions a')].some((a) => /Notifications/.test(a.textContent)))");
     const site = await page.run("[...document.querySelectorAll('.actions a')].filter((a) => /scope=site/.test(a.getAttribute('href'))).map((a) => [a.textContent, a.getAttribute('href')])");
     assert.deepEqual(site, [
@@ -163,14 +163,14 @@ test('fréquences proposées selon le forfait : réglages, contrôle d\'un site 
     await page.run("T.until(() => T.visible('#plan-box'))"); // le forfait est connu de l'interface
 
     // Réglages : « Fréquence par défaut » (15 min enregistrées par défaut, ramenées à 60 min).
-    await page.run("location.hash = '#/reglages'");
+    await page.run("history.pushState(null, '', '/app/reglages'); dispatchEvent(new PopStateEvent('popstate'))");
     await page.run(`T.until(() => ${options('Fréquence par défaut')})`);
     const def = await page.run(options('Fréquence par défaut'));
     assert.ok(def.values.every((v) => v >= 60), `rien sous 60 min : ${def.values}`);
     assert.equal(def.value, 60, 'la valeur affichée est celle qui sera réellement appliquée');
 
     // Fiche du site › Modifier : « Fréquence de contrôle » et, dans « Capture d'écran », « Fréquence ».
-    await page.run(`location.hash = '#/sites/${w.id}'`);
+    await page.run(`history.pushState(null, '', '/app/sites/${w.id}'); dispatchEvent(new PopStateEvent('popstate'))`);
     await page.run("T.until(() => [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Modifier'))");
     await page.run("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Modifier').click()");
     await page.run(`T.until(() => ${options('Fréquence de contrôle')})`);
@@ -185,7 +185,7 @@ test('fréquences proposées selon le forfait : réglages, contrôle d\'un site 
 
 test('sans forfait annoncé (cœur auto-hébergé) : toutes les fréquences restent proposées', { skip, timeout: 90000 }, async (t) => {
   await withPage(t, {}, async (page) => {
-    await page.run("location.hash = '#/reglages'");
+    await page.run("history.pushState(null, '', '/app/reglages'); dispatchEvent(new PopStateEvent('popstate'))");
     await page.run("T.until(() => [...document.querySelectorAll('.field')].some((x) => x.querySelector('label')?.textContent === 'Fréquence par défaut'))");
     const values = await page.run("[...[...document.querySelectorAll('.field')].find((x) => x.querySelector('label')?.textContent === 'Fréquence par défaut').querySelector('select').options].map((o) => Number(o.value))");
     assert.ok(values.includes(1) && values.includes(5) && values.includes(15), `choix complets : ${values}`);
@@ -204,7 +204,7 @@ test('Réglages › Notifications par e-mail : annoncée par le serveur (emailAl
       route('POST', '/api/account/email-alerts/test', () => { calls.push(['TEST']); return { ok: true }; });
     }],
   }, async (page) => {
-    await page.run("location.hash = '#/reglages'");
+    await page.run("history.pushState(null, '', '/app/reglages'); dispatchEvent(new PopStateEvent('popstate'))");
     await page.run("T.until(() => /Notifications par e-mail/.test(document.body.textContent))");
     const section = "[...document.querySelectorAll('section')].find((x) => x.querySelector('h2')?.textContent === 'Notifications par e-mail')";
     assert.match(await page.run(`${section}.textContent`), /marie@exemple\.fr, l'adresse de votre compte/);
@@ -220,8 +220,8 @@ test('Réglages › Notifications par e-mail : annoncée par le serveur (emailAl
 
     // « Tester » : enregistre d'abord, puis envoie le message de test.
     calls.length = 0;
-    await page.run("location.hash = '#/alertes'");
-    await page.run("location.hash = '#/reglages'");
+    await page.run("history.pushState(null, '', '/app/alertes'); dispatchEvent(new PopStateEvent('popstate'))");
+    await page.run("history.pushState(null, '', '/app/reglages'); dispatchEvent(new PopStateEvent('popstate'))");
     await page.run("T.until(() => /Notifications par e-mail/.test(document.body.textContent))");
     await page.run(`${section}.querySelector('select').value = 'critical'`);
     await page.run(`[...${section}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Tester').click()`);

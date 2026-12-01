@@ -350,7 +350,13 @@ test("/app : l'application à une adresse stable, avec ou sans home, jamais inde
       assert.match(r.text, /<div id="app">/, `${path} sert l'application`);
       assert.equal(r.headers.get('x-robots-tag'), 'noindex', `${path} : l'application n'est pas indexée`);
     }
-    assert.equal((await call('GET', '/app/autre')).status, 404, 'seules /app et /app/ sont des alias');
+    for (const deep of ['/app/alertes', '/app/reglages', '/app/sites/3/domaine']) {
+      const r = await call('GET', deep);
+      assert.equal(r.status, 200, deep);
+      assert.match(r.text, /<div id="app">/, `${deep} : la page de l'application, que le routeur du navigateur affiche`);
+      assert.equal(r.headers.get('x-robots-tag'), 'noindex', deep);
+    }
+    assert.equal((await call('GET', '/application')).status, 404, '« /application » n\'est pas sous /app');
   }
 });
 

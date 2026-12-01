@@ -129,7 +129,7 @@ describe('rappel d\'échéance acquitté', { concurrency: 1 }, () => {
     const page = await openPage(`${srv.base}/`);
     const waitFor = (expr) => page.run(`new Promise((res, rej) => { const t0 = Date.now(); const i = setInterval(() => { let v; try { v = (${expr}); } catch (e) { v = null; } if (v) { clearInterval(i); res(v); } else if (Date.now() - t0 > 8000) { clearInterval(i); rej(new Error(${JSON.stringify(expr)} + ' — ' + document.body.innerText.slice(0, 240))); } }, 80); })`);
     // Changer seulement le # ne recharge pas la page : la session posée ensuite ne serait pas prise en compte.
-    const go = async (hash) => { await page.run(`location.hash = ${JSON.stringify(hash)}`); };
+    const go = async (hash) => { await page.run(`history.pushState(null, '', ${JSON.stringify(hash.replace(/^#\//, '/app/'))}); dispatchEvent(new PopStateEvent('popstate'))`); };
     try {
       const status = await page.run(`fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'boss', password: 'motdepasse-test-1' }) }).then((r) => r.status)`);
       assert.equal(status, 200);

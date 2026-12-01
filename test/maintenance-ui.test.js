@@ -19,7 +19,7 @@ test('interface : planifier, voir, terminer une maintenance', { skip, timeout: 9
     await page.run(`fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'boss', password: 'motdepasse-test-1' }) }).then((r) => r.status)`);
     await page.navigate(`${srv.base}/`);
     await wait('document.querySelector(".sidebar")');
-    await page.run(`location.hash = '#/sites/${id}'`);
+    await page.run(`history.pushState(null, '', '/app/sites/${id}'); dispatchEvent(new PopStateEvent('popstate'))`);
     await wait('document.querySelector(".detail-head")');
     assert.equal(await page.run('!!document.querySelector(".incident.info")'), false, 'pas de bandeau avant');
 
@@ -50,12 +50,12 @@ test('interface : planifier, voir, terminer une maintenance', { skip, timeout: 9
     assert.ok(api.maintenanceUntil > Date.now() + 119 * 60e3);
 
     // Tableau de bord : la pastille suit.
-    await page.run(`location.hash = '#/'`);
+    await page.run(`history.pushState(null, '', '/app/'); dispatchEvent(new PopStateEvent('popstate'))`);
     await wait('document.querySelector(".site")');
     assert.match(await page.run('document.querySelector(".site .pill.info").title'), /Maintenance jusqu/);
 
     // Fin anticipée : la surveillance reprend tout de suite.
-    await page.run(`location.hash = '#/sites/${id}'`);
+    await page.run(`history.pushState(null, '', '/app/sites/${id}'); dispatchEvent(new PopStateEvent('popstate'))`);
     await wait('document.querySelector(".incident.info")');
     await clickText('.incident.info .btn', 'Terminer maintenant');
     await wait('!document.querySelector(".incident.info")');

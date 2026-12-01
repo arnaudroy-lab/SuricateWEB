@@ -287,11 +287,11 @@ function mountShell() {
       h('aside', { class: 'sidebar' },
         h('div', { class: 'brand' }, h('div', { class: 'logo' }, h('img', { src: '/icon-192.png', alt: '', width: 34, height: 34 })),
           h('div', {}, h('div', { class: 'brand-name' }, h('span', {}, ...brandName()), app.version ? h('span', { class: 'ver', title: tr('Version {version}', { version: app.version }) }, `v${app.version}`) : null), h('small', {}, tr('Surveillance de sites')))),
-        h('nav', { class: 'nav' }, nav('#/', 'dashboard', tr('Sites'), 'sites'), nav('#/alertes', 'bell', tr('Alertes'), 'alertes'), nav('#/reglages', 'settings', tr('Réglages'), 'reglages')),
+        h('nav', { class: 'nav' }, nav(appHref(), 'dashboard', tr('Sites'), 'sites'), nav(appHref('alertes'), 'bell', tr('Alertes'), 'alertes'), nav(appHref('reglages'), 'settings', tr('Réglages'), 'reglages')),
         h('div', { class: 'side-foot' },
           // Forfait et jauge : calés juste au-dessus de l'indicateur Telegram, en bas de la barre latérale.
           h('div', { id: 'plan-box', class: 'plan-box', hidden: true }),
-          h('a', { class: 'tg-state', href: '#/reglages' }, h('span', { class: `dot ${tgOk || slackOk ? 'ok' : ''}` }), tgOk ? (slackOk ? tr('Telegram et Slack actifs') : tr('Telegram actif')) : slackOk ? tr('Slack actif') : tr('Telegram non configuré')),
+          h('a', { class: 'tg-state', href: appHref('reglages') }, h('span', { class: `dot ${tgOk || slackOk ? 'ok' : ''}` }), tgOk ? (slackOk ? tr('Telegram et Slack actifs') : tr('Telegram actif')) : slackOk ? tr('Slack actif') : tr('Telegram non configuré')),
           langSelect(),
           h('div', { class: 'side-actions' },
             // Liens externes : nouvel onglet, sans transmettre l'adresse de cette page (noopener, noreferrer)
@@ -355,7 +355,7 @@ function paintPlanBox() {
 }
 
 function updateNav() {
-  const path = location.hash.replace(/^#\/?/, '');
+  const path = appPath();
   const cur = path.startsWith('alertes') ? 'alertes' : path.startsWith('reglages') ? 'reglages' : 'sites';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === cur));
   const n = S.watches.reduce((s, w) => s + (w.unread?.critical || 0) + (w.unread?.warning || 0), 0);
@@ -364,17 +364,56 @@ function updateNav() {
 }
 
 // ───────────── Routeur ─────────────
+// Les pages ont une adresse à elles : /app (tableau de bord), /app/alertes, /app/reglages, /app/sites/<id>[/<onglet>[/<n>]]. Le serveur sert la même
+// page pour toutes (index.html) ; ce routeur choisit l'écran d'après le chemin, et l'historique du navigateur (précédent, suivant) fonctionne.
+const APP_BASE = '/app';
+const onApp = (pathname) => pathname === APP_BASE || pathname.startsWith(`${APP_BASE}/`);
+/** Le chemin sous /app, sans barres d'extrémité : « sites/3/domaine », « » pour le tableau de bord. */
+const appPath = () => (onApp(location.pathname) ? location.pathname.slice(APP_BASE.length) : '').replace(/^\/+|\/+$/g, '');
+/** Adresse d'une page : appHref('sites/3') → « /app/sites/3 ». */
+const appHref = (path = '') => (path ? `${APP_BASE}/${String(path).replace(/^\/+/, '')}` : APP_BASE);
+/** Ouvre une page de l'application sans recharger. */
+function go(path = '') {
+  history.pushState(null, '', appHref(path));
+  navigated();
+}
+function navigated() { S.open.clear(); route(); window.scrollTo(0, 0); refreshPlan(); }
+/**
+ * Adresses d'origine ramenées à la forme courante, sans recharger : une ancre « #/sites/3 » (signet, application installée avant /app), et « / »
+ * ou « /index.html » (installation autonome, où l'application est servie à la racine). Un changement d'ancre fait de même.
+ */
+function normalizeAddress() {
+  const legacy = /^#\/(.*)$/.exec(location.hash);
+  if (legacy) history.replaceState(null, '', `${appHref(legacy[1])}${location.search}`);
+  else if (!onApp(location.pathname)) history.replaceState(null, '', `${APP_BASE}${location.search}`);
+}
+normalizeAddress();
+addEventListener('hashchange', () => { if (/^#\//.test(location.hash)) { normalizeAddress(); navigated(); } });
+addEventListener('popstate', navigated);
+// Un lien vers une page de l'application s'ouvre sans recharger ; un clic avec Ctrl, Maj, Cmd ou le bouton du milieu garde son comportement normal (nouvel onglet).
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+  if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+  const u = new URL(a.href, location.href);
+  if (u.origin !== location.origin || !onApp(u.pathname)) return;
+  e.preventDefault();
+  if (`${u.pathname}${u.search}` === `${location.pathname}${location.search}`) { window.scrollTo(0, 0); return; }
+  history.pushState(null, '', `${u.pathname}${u.search}`);
+  navigated();
+});
+
 let renderToken = 0;
 async function route() {
   if (!S.auth?.authenticated) return;
   const tok = ++renderToken;
-  const [, a, b, c] = location.hash.match(/^#\/?([^/]*)\/?([^/]*)\/?([^/]*)/) || [];
+  const [a, b, c, d] = appPath().split('/');
   updateNav();
   const view = $('#view');
   if (!view) return;
   try {
     let node;
-    if (a === 'sites' && b) node = await viewDetail(Number(b), c || 'apercu', tok, Number(location.hash.split('/')[4]) || null);
+    if (a === 'sites' && b) node = await viewDetail(Number(b), c || 'apercu', tok, Number(d) || null);
     else if (a === 'alertes') node = await viewAlerts();
     else if (a === 'reglages') node = await viewSettings();
     else node = await viewDashboard();
@@ -385,11 +424,9 @@ async function route() {
     window.scrollTo(0, y);
     updateNav();
   } catch (e) {
-    if (tok === renderToken) view.replaceChildren(h('div', { class: 'card empty' }, h('div', { class: 'art' }, ic('alert')), h('h2', {}, tr('Impossible de charger cette page')), h('p', {}, e.message), h('a', { class: 'btn', href: '#/' }, tr('Retour au tableau de bord'))));
+    if (tok === renderToken) view.replaceChildren(h('div', { class: 'card empty' }, h('div', { class: 'art' }, ic('alert')), h('h2', {}, tr('Impossible de charger cette page')), h('p', {}, e.message), h('a', { class: 'btn', href: appHref() }, tr('Retour au tableau de bord'))));
   }
 }
-addEventListener('hashchange', () => { S.open.clear(); route(); window.scrollTo(0, 0); refreshPlan(); });
-
 // ───────────── Temps réel ─────────────
 let refreshTimer;
 function busy() {
@@ -400,8 +437,7 @@ function busy() {
 function scheduleRefresh() {
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
-    const p = location.hash;
-    if (busy() || p.startsWith('#/reglages')) return;
+    if (busy() || appPath().startsWith('reglages')) return;
     route();
   }, 500);
 }
@@ -412,7 +448,7 @@ function connectEvents() {
     if (['check', 'ack', 'idle', 'shot', 'layout'].includes(ev.type)) scheduleRefresh();
   };
 }
-setInterval(() => { if (document.visibilityState === 'visible' && !busy() && !location.hash.startsWith('#/reglages')) route(); }, 60000);
+setInterval(() => { if (document.visibilityState === 'visible' && !busy() && !appPath().startsWith('reglages')) route(); }, 60000);
 
 // ───────────── Petits composants ─────────────
 function spark(values, { w = 120, h: hh = 30 } = {}) {
@@ -504,7 +540,7 @@ async function viewDashboard() {
   const problems = [...bad, ...warn];
   const siteTag = (w) => h('a', {
     class: `chip ${w.status === 'warning' ? 'warn' : 'crit'}`,
-    href: `#/sites/${w.id}`,
+    href: appHref(`sites/${w.id}`),
     title: tr('Ouvrir le détail de {name}', { name: w.name }),
   }, w.name);
   root.append(h('div', { class: `health ${state}` },
@@ -519,7 +555,7 @@ async function viewDashboard() {
   if (!tgOk) {
     root.append(h('div', { class: 'callout' }, ic('send'),
       h('div', {}, h('b', {}, tr('Recevez les alertes sur votre téléphone. ')), tr('Connectez un bot Telegram ou un canal Slack pour être prévenu dès qu\'un site est modifié, piraté ou tombe.')),
-      h('a', { class: 'btn sm primary', href: '#/reglages' }, tr('Configurer les notifications'))));
+      h('a', { class: 'btn sm primary', href: appHref('reglages') }, tr('Configurer les notifications'))));
   }
 
   root.append(h('div', { class: 'stats' },
@@ -858,7 +894,7 @@ function siteRow(w, opts = {}) {
   }) }, ic('refresh'));
   if (w.running) checkBtn.firstChild.classList.add('spin');
   // « e.target === e.currentTarget » : Entrée sur un bouton de la ligne (poignée, vérifier) ne doit pas ouvrir le site.
-  return h('div', { class: `site ${w.enabled ? '' : 'dim'}`, 'data-id': w.id, tabindex: 0, role: 'link', onclick: () => (location.hash = `#/sites/${w.id}`), onkeydown: (e) => e.target === e.currentTarget && e.key === 'Enter' && (location.hash = `#/sites/${w.id}`) },
+  return h('div', { class: `site ${w.enabled ? '' : 'dim'}`, 'data-id': w.id, tabindex: 0, role: 'link', onclick: () => go(`sites/${w.id}`), onkeydown: (e) => e.target === e.currentTarget && e.key === 'Enter' && go(`sites/${w.id}`) },
     h('div', { class: 'id' }, opts.handle ? handleBtn('site', w.id, tr('Déplacer « {name} »', { name: w.name })) : null, w.shot ? h('img', { class: 'thumb', src: shotUrl(w.shot, true), loading: 'lazy', alt: '', title: tr('Capture {rel}', { rel: rel(w.shot.ts) }) }) : avatar(w.name), h('div', { class: 't' },
       h('div', { class: 'name' }, h('span', { class: 'n' }, w.name), statusPill(w), EXT.dots?.(w) ?? null, w.maintenanceUntil ? maintPill(w, true) : null, grp ? h('span', { class: 'gchip', style: `--gc:${grp.color}`, title: tr('Groupe « {name} »', { name: grp.name }) }, h('span', { class: 'grp-dot' }), grp.name) : null),
       top ? h('div', { class: `issue ${top.severity === 'warning' ? 'warn' : ''}` }, top.title) : h('div', { class: 'url' }, host(w.url) + (w.tags.length ? '  ·  ' + w.tags.join(', ') : '')))),
@@ -924,7 +960,7 @@ async function viewDetail(id, tab, tok, openSnap) {
   });
 
   root.append(
-    h('a', { class: 'crumb', href: '#/' }, ic('back'), tr('Tous les sites')),
+    h('a', { class: 'crumb', href: appHref() }, ic('back'), tr('Tous les sites')),
     h('div', { class: 'detail-head' },
       h('div', { class: 'id' }, avatar(w.name), h('div', { class: 't' },
         h('h1', {}, w.name, statusPill(w), w.maintenanceUntil ? maintPill(w) : null),
@@ -942,7 +978,7 @@ async function viewDetail(id, tab, tok, openSnap) {
           if (!(await confirmDialog({ title: tr('Supprimer « {name} » ?', { name: w.name }), text: tr('L\'historique, les versions enregistrées et les alertes de ce site seront définitivement effacés.'), confirm: tr('Supprimer'), danger: true }))) return;
           await api(`/watches/${id}`, { method: 'DELETE' });
           toast(tr('Site supprimé'));
-          location.hash = '#/';
+          go();
         }) }, ic('trash')))));
 
   for (const m of w.maintenance || []) {
@@ -969,7 +1005,7 @@ async function viewDetail(id, tab, tok, openSnap) {
   const tabs = domainOnly
     ? [['apercu', tr('Aperçu'), 'activity'], ['alertes', tr('Alertes'), 'bell'], ['domaine', tr('Domaine & DNS'), 'globe']]
     : [['apercu', tr('Aperçu'), 'activity'], ['alertes', tr('Alertes'), 'bell'], ['captures', tr('Captures'), 'image'], ['disponibilite', tr('Disponibilité'), 'clock'], ['modifications', tr('Modifications'), 'file'], ['domaine', tr('Domaine & DNS'), 'globe'], ...extTabs.map((t) => [t.id, t.label, t.icon])];
-  root.append(tabStrip(...tabs.map(([k, l, icn]) => h('a', { href: `#/sites/${id}/${k}`, class: tab === k ? 'on' : '', role: 'tab' }, ic(icn), l,
+  root.append(tabStrip(...tabs.map(([k, l, icn]) => h('a', { href: appHref(`sites/${id}/${k}`), class: tab === k ? 'on' : '', role: 'tab' }, ic(icn), l,
     k === 'alertes' && unread ? h('span', { class: 'badge' }, unread) : null,
     ((b) => (b ? h('span', { class: `badge ${b.tone || ''}`.trim() }, b.text) : null))(extTabs.find((t) => t.id === k)?.badge)))));
 
@@ -1009,7 +1045,7 @@ async function overviewTab(w) {
 
   if (w.mode === 'domain') {
     root.append(h('div', { class: 'callout' }, ic('globe'), h('div', {}, h('b', {}, tr('Surveillance du domaine seul. ')), tr('Aucune requête n\'est envoyée à un site web : SuricateWeb suit les enregistrements DNS et la fiche du domaine au registre (transfert, registrar, serveurs de noms, verrou, DNSSEC, expiration).')),
-      h('a', { class: 'btn sm', href: `#/sites/${w.id}/domaine` }, tr('Voir le détail'))));
+      h('a', { class: 'btn sm', href: appHref(`sites/${w.id}/domaine`) }, tr('Voir le détail'))));
     root.append(h('div', { class: 'signals' }, dnsSignal(s, c), domainSignal(s, c)));
     return root;
   }
@@ -1201,7 +1237,7 @@ function previewCard(w) {
     h('div', { class: 'pv-foot' },
       avail && on ? captureNowButton(w) : null,
       s && w.shotError ? h('span', { class: 'chip crit', title: w.shotError }, ic('alert'), tr('Dernière tentative en échec')) : null,
-      h('a', { class: 'btn sm ghost', style: { marginLeft: 'auto' }, href: `#/sites/${w.id}/captures` }, tr('Historique'), ic('right'))));
+      h('a', { class: 'btn sm ghost', style: { marginLeft: 'auto' }, href: appHref(`sites/${w.id}/captures`) }, tr('Historique'), ic('right'))));
 }
 
 async function capturesTab(w) {
@@ -1448,11 +1484,11 @@ function alertList(alerts, showSite = true) {
     box.append(h('div', { class: `alert ${a.read ? '' : 'unread'}` },
       h('div', { class: `sev ${a.severity}` }, ic(SEV_ICON[a.severity])),
       h('div', { class: 'body' },
-        h('div', { class: 'top' }, h('b', {}, a.title), showSite ? h('a', { href: `#/sites/${a.watchId}` }, a.watchName) : null),
+        h('div', { class: 'top' }, h('b', {}, a.title), showSite ? h('a', { href: appHref(`sites/${a.watchId}`) }, a.watchName) : null),
         a.detail ? h('div', { class: 'det' }, a.detail) : null,
         h('div', { class: 'meta' }, h('span', { title: new Date(a.ts).toLocaleString(locale) }, `${dt(a.ts)} · ${rel(a.ts)}`),
           h('span', { class: `pill ${a.severity === 'critical' ? 'crit' : a.severity === 'warning' ? 'warn' : a.severity === 'recovery' ? 'ok' : 'info'}` }, SEV_LABEL[a.severity]),
-          a.snapshotId && a.prevSnapshotId ? h('a', { href: `#/sites/${a.watchId}/modifications/${a.snapshotId}` }, tr('Voir les changements')) : null,
+          a.snapshotId && a.prevSnapshotId ? h('a', { href: appHref(`sites/${a.watchId}/modifications/${a.snapshotId}`) }, tr('Voir les changements')) : null,
           a.maintenance ? h('span', { class: 'chip', title: tr('Retenue pendant une maintenance : non envoyée sur Telegram, reprise dans le message récapitulatif de fin.') }, ic('wrench'), tr('Retenue (maintenance)')) : a.notified ? h('span', { class: 'chip ok' }, ic('send'), tr('Envoyé sur Telegram')) : a.notifyError ? h('span', { class: 'chip crit', title: a.notifyError }, ic('alert'), tr('Échec Telegram')) : null))));
   }
   return box;
@@ -1716,7 +1752,7 @@ function openSiteForm(w, presetUrl = '', presetGroup = null) {
         const r = await api(w ? `/watches/${w.id}` : '/watches', { method: w ? 'PUT' : 'POST', body: payload });
         close();
         toast(w ? tr('Modifications enregistrées') : tr('Site ajouté — premier contrôle en cours'));
-        if (w) route(); else location.hash = `#/sites/${r.id}`;
+        if (w) route(); else go(`sites/${r.id}`);
       } finally { btn.disabled = false; }
     }) }, w ? tr('Enregistrer') : tr('Commencer la surveillance')),
   ]);

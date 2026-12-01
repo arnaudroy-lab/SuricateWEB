@@ -88,7 +88,7 @@ try {
   const imagesLoaded = () => waitFor('[...document.images].every((i) => i.complete && i.naturalWidth > 0)');
   /** Va sur un écran de l'application et attend qu'il soit réellement affiché (élément présent, images chargées). */
   const go = async (hash, sel) => {
-    await page.run(`location.hash = ${JSON.stringify(hash)}`);
+    await page.run(`history.pushState(null, '', ${JSON.stringify(hash.replace(/^#\//, '/app/'))}); dispatchEvent(new PopStateEvent('popstate'))`);
     await waitFor(`document.querySelector(${JSON.stringify(sel)})`);
     await imagesLoaded();
     await sleep(500); // animations d'apparition

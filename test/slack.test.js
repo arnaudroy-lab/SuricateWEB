@@ -87,7 +87,7 @@ test('message : couleur de la gravité, échappement mrkdwn, extrait des changem
   assert.ok(json.includes('nouvelle ligne') && !/```[^`]*```[^`]*```/.test(json.replace(/\\n/g, '')), 'les ``` du diff ne cassent pas le bloc de code');
   const blocks = m.attachments[0].blocks;
   assert.equal(blocks[0].type, 'header');
-  assert.equal(blocks.at(-1).elements[0].url, 'https://suricate.example.org/app#/sites/7');
+  assert.equal(blocks.at(-1).elements[0].url, 'https://suricate.example.org/app/sites/7');
   assert.ok(!JSON.stringify(buildSlackMessage(watch, alerts, { baseUrl: '', slack: { includeDiff: false } })).includes('nouvelle ligne'), 'sans extrait si désactivé');
   assert.ok(!buildSlackMessage(watch, alerts, { baseUrl: 'http://localhost:3000', slack: {} }).attachments[0].blocks.some((b) => b.type === 'actions'), 'pas de bouton vers une adresse locale');
   const many = buildSlackMessage(watch, Array.from({ length: 40 }, (_, i) => ({ severity: 'info', title: `a${i}` })), { baseUrl: '' });

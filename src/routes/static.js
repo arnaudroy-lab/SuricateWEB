@@ -5,13 +5,15 @@ import { send } from '../http.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
-/** Adresse de l'application : « /app » sert la même page que « / » (index.html). C'est l'adresse stable à donner (liens d'alerte, manifeste, « Se connecter ») : « / » peut, dans une
+/** Adresse de l'application : « /app » et tout ce qui est dessous (/app/alertes, /app/sites/3…) servent la même page que « / » (index.html), dont le routeur
+ *  (public/app.js) choisit l'écran d'après le chemin. C'est l'adresse stable à donner (liens d'alerte, manifeste, « Se connecter ») : « / » peut, dans une
  *  installation qui a une page de présentation (option `home`), servir autre chose aux visiteurs. */
 export const APP_PATH = '/app';
+export const isAppPath = (pathname) => pathname === APP_PATH || pathname.startsWith(`${APP_PATH}/`);
 
 export function createStaticHandler(publicDir) {
   return async function serveStatic(req, res, pathname) {
-    if (pathname === APP_PATH || pathname === `${APP_PATH}/`) pathname = '/';
+    if (isAppPath(pathname)) pathname = '/';
     let rel = normalize(decodeURIComponent(pathname)).replace(/^([/\\])+/, '');
     if (!rel || rel.endsWith('/')) rel += 'index.html';
     const file = join(publicDir, rel);

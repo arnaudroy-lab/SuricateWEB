@@ -95,7 +95,7 @@ export function buildMessage(watch, alerts, settings, { link = true } = {}) {
     .join('\n\n');
   let msg = `${head}\n\n${body}\n\n🔗 ${esc(watch.url)}`;
   const base = (settings.baseUrl || '').replace(/\/+$/, '');
-  if (link && /^https?:\/\//.test(base)) msg += `\n<a href="${esc(base)}/app#/sites/${watch.id}">${tr('Ouvrir dans SuricateWeb')}</a>`;
+  if (link && /^https?:\/\//.test(base)) msg += `\n<a href="${esc(base)}/app/sites/${watch.id}">${tr('Ouvrir dans SuricateWeb')}</a>`;
   return msg;
 }
 
@@ -113,7 +113,7 @@ export function siteLink(baseUrl, watchId) {
     return null;
   }
   if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.') || NON_PUBLIC.test(u.hostname)) return null;
-  return `${u.origin}${u.pathname.replace(/\/+$/, '')}/app#/sites/${watchId}`;
+  return `${u.origin}${u.pathname.replace(/\/+$/, '')}/app/sites/${watchId}`;
 }
 
 /**

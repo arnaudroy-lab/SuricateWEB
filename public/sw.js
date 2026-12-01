@@ -1,7 +1,7 @@
 // SuricateWeb — coque de l'application installable.
 // Le réseau prime : le cache ne sert que hors ligne, et jamais pour l'API, le flux d'événements ni les pages de statut.
 
-const CACHE = 'suricateweb-coque-6'; // incrémenté : la coque est mise en cache sous /app (et plus « / », que la version hébergée réserve à la page de présentation)
+const CACHE = 'suricateweb-coque-7'; // incrémenté : le routeur de l'application lit le chemin (/app/sites/3…) et non plus l'ancre ; la coque est servie pour tout /app/…
 const SHELL = ['/app', '/app.js', '/layout.js', '/i18n.js', '/locales/en.json', '/qr.js', '/style.css', '/fonts/inter-latin.woff2', '/fonts/space-grotesk-latin.woff2', '/manifest.webmanifest', '/favicon-32.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {

@@ -153,7 +153,7 @@ test('interface : champ « Captures à conserver », durée couverte, compteur d
     await page.run(`fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'boss', password: 'motdepasse-test-1' }) }).then((r) => r.status)`);
     await page.navigate(`${srv.base}/`);
     await wait('document.querySelector(".sidebar")');
-    await page.run(`location.hash = '#/sites/${id}/captures'`);
+    await page.run(`history.pushState(null, '', '/app/sites/${id}/captures'); dispatchEvent(new PopStateEvent('popstate'))`);
     await wait('document.querySelector(".shots .shot")');
     const line = await page.run('document.querySelector(".card").textContent');
     assert.match(line, /Conservation : 168 captures planifiées par site \(et jusqu'à 100 manuelles ou d'alerte\) · en stock : 9 · 878,9 Ko/);

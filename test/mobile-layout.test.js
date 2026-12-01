@@ -15,7 +15,7 @@ async function mobilePage(width) {
   await page.navigate(`${srv.base}/`);
   const wait = (expr, ms = 8000) => page.run(`new Promise((res, rej) => { const t0 = Date.now(); const i = setInterval(() => { let ok = false; try { ok = !!(${expr}); } catch {} if (ok) { clearInterval(i); res(true); } else if (Date.now() - t0 > ${ms}) { clearInterval(i); rej(new Error('délai : ' + ${JSON.stringify(expr)})); } }, 80); })`);
   await wait('document.querySelector(".sidebar")');
-  const open = async (hash, sel) => { await page.run(`location.hash = ${JSON.stringify(hash)}`); await wait(`document.querySelector(${JSON.stringify(sel)})`); await new Promise((r) => setTimeout(r, 250)); };
+  const open = async (hash, sel) => { await page.run(`history.pushState(null, '', ${JSON.stringify(hash.replace(/^#\//, '/app/'))}); dispatchEvent(new PopStateEvent('popstate'))`); await wait(`document.querySelector(${JSON.stringify(sel)})`); await new Promise((r) => setTimeout(r, 250)); };
   return { page, wait, open };
 }
 
@@ -103,7 +103,7 @@ test('téléphone : les onglets défilent, et on le voit (flèche, onglet actif 
     await desk.run(`fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'boss', password: 'motdepasse-test-1' }) }).then((r) => r.status)`);
     await desk.navigate(`${srv.base}/`);
     await desk.run(`new Promise((res) => { const i = setInterval(() => { if (document.querySelector('.sidebar')) { clearInterval(i); res(); } }, 80); })`);
-    await desk.run(`location.hash = '#/sites/${id}'`);
+    await desk.run(`history.pushState(null, '', '/app/sites/${id}'); dispatchEvent(new PopStateEvent('popstate'))`);
     await desk.run(`new Promise((res) => { const i = setInterval(() => { if (document.querySelector('.tabs-wrap')) { clearInterval(i); res(); } }, 80); })`);
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(await desk.run(`document.querySelector('.tabs-wrap').className`), 'tabs-wrap', 'bureau : pas de flèche inutile');
