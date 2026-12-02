@@ -1948,7 +1948,7 @@ async function viewSettings() {
 }
 
 // ───────────── Sécurité du compte (version hébergée) ─────────────
-// Affichée quand le fournisseur d'authentification annonce `accountApi: true` dans GET /api/auth (voir docs/couche-cloud.md §3.1) :
+// Affichée quand le fournisseur d'authentification annonce `accountApi: true` dans GET /api/auth (voir docs/couche-cloud.md de la version hébergée, §3.1) :
 // changer son mot de passe, fermer ses autres connexions, activer ou retirer la double authentification (TOTP).
 // Le secret TOTP s'affiche en code QR (à scanner avec le téléphone : public/qr.js, sans dépendance), en texte (saisie manuelle) et en lien
 // otpauth:// (ouvrir l'application d'authentification depuis ce téléphone).
@@ -2076,7 +2076,7 @@ function accountSecurityCard() {
 }
 
 // ───────────── Connexion ─────────────
-// Un fournisseur d'authentification peut enrichir GET /api/auth (voir docs/couche-cloud.md §3.1) :
+// Un fournisseur d'authentification peut enrichir GET /api/auth (voir docs/couche-cloud.md de la version hébergée, §3.1) :
 //   identifierLabel  libellé du premier champ (« Adresse e-mail » au lieu de « Identifiant »)
 //   links            { signup, forgot } : adresses (du même site) des pages d'inscription et de mot de passe oublié
 // et répondre à POST /api/login par { code: 'needs_2fa' } : l'écran demande alors le code de double authentification.

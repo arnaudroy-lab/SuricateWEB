@@ -26,7 +26,7 @@ const CANDIDATES = [
 
 let chromeCache;
 // SURICATE_CAPTURES=0 coupe les captures d'écran même si Chrome est installé : un service ouvert à des inconnus ne doit pas lancer de
-// navigateur sur des adresses choisies par n'importe qui tant que Chrome n'est pas isolé du reste (docs/couche-cloud.md §7).
+// navigateur sur des adresses choisies par n'importe qui tant que Chrome n'est pas isolé du reste (couche hébergée, docs/couche-cloud.md §7).
 const capturesOff = () => /^(0|false|no)$/i.test(process.env.SURICATE_CAPTURES || '');
 export const chromePath = () => (chromeCache ??= capturesOff() ? null : CANDIDATES.find((p) => existsSync(p)) || null);
 
