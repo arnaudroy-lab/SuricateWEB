@@ -44,5 +44,8 @@ test('manifest : lié dans le head et servi comme manifeste web', async () => {
   }
   assert.match((await srv.get('/sw.js')).text, /addEventListener\('fetch'/);
   assert.match((await srv.get('/sw.js')).text, /SHELL = \['\/app'/, 'la coque est mise en cache sous /app');
+  const sw = (await srv.get('/sw.js')).text;
+  assert.match(sw, /inShell\(url\.pathname\)\) return;/, "seule la coque de l'application est interceptée : les pages publiques et l'API passent par le navigateur");
+  assert.ok(!/\/outils|\/blog|\/guides/.test(sw), 'aucune page publique nommée dans le service worker');
   assert.match((await srv.get('/icon-192.png')).headers.get('content-type'), /^image\/png/);
 });
