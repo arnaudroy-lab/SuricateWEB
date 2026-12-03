@@ -29,6 +29,11 @@
 //                                     la réponse peut aussi porter `accountLinks: [{ label, href }]`, propres à l'utilisateur (ex. « Administration »), ajoutés aux liens ci-dessus)
 //                       emailAlerts   { url, moreUrl? }  Réglages › « Notifications par e-mail » (adresse du compte) : GET url → { address, enabled, minSeverity, sendRecovery,
 //                                     lastError? }, PUT url { enabled, minSeverity, sendRecovery }, POST url/test ; `moreUrl` : page des adresses supplémentaires
+//                       pushAlerts    { url }  Réglages › « Notifications push » (Web Push, un abonnement par appareil ; le serveur envoie, le service worker affiche) :
+//                                     GET url[?fp=empreinte] → { available, publicKey, maxDevices, devices: [{ id, label, minSeverity, sendRecovery, enabled, lastSentAt, lastError,
+//                                     thisDevice? }] } (`fp` : SHA-256 de l'adresse d'abonnement de CET appareil, 16 premiers caractères hexadécimaux ; `thisDevice` vrai pour lui),
+//                                     POST url/subscribe { subscription, label } (le résultat de pushManager.subscribe().toJSON()), PUT url/:id { label?, minSeverity?, sendRecovery?, enabled? },
+//                                     DELETE url/:id, POST url/:id/test. `available` faux : section masquée, sauf s'il reste des appareils à retirer. Une réponse en erreur la masque aussi.
 //                       scopeLinks    [{ label, href, icon }]  boutons par groupe (en-tête) et par site (fiche) ; mènent à `href?scope=group|site&id=N`
 //     home,           async ({ req, res, identity, path }) → booléen : appelé pour GET et HEAD « / » (et `homePaths`, voir plus bas), avant le service du
 //                     dossier public/. `identity` = auth.authenticate(req), ou null sans session valide. Renvoie true s'il a répondu

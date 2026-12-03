@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { openPage, findChrome } from '../test-support/browser.js';
 
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'suricate-planui-'));
@@ -190,6 +191,7 @@ test('sans forfait annoncé (cœur auto-hébergé) : toutes les fréquences rest
     const values = await page.run("[...[...document.querySelectorAll('.field')].find((x) => x.querySelector('label')?.textContent === 'Fréquence par défaut').querySelector('select').options].map((o) => Number(o.value))");
     assert.ok(values.includes(1) && values.includes(5) && values.includes(15), `choix complets : ${values}`);
     assert.ok(!/Notifications par e-mail/.test(await page.run('document.body.textContent')), 'sans capacité emailAlerts : pas de section e-mail');
+    assert.ok(!/Notifications push/.test(await page.run('document.body.textContent')), 'sans capacité pushAlerts : pas de section push');
   });
 });
 
@@ -229,4 +231,89 @@ test('Réglages › Notifications par e-mail : annoncée par le serveur (emailAl
     assert.deepEqual(calls.map((c) => c[0]), ['PUT', 'TEST']);
     assert.equal(calls[0][1].minSeverity, 'critical');
   });
+});
+
+// Réglages › Notifications push : annoncées par le serveur (pushAlerts). L'abonnement du navigateur est simulé (le vrai a besoin des serveurs de Google, Mozilla ou Apple) ;
+// tout le reste est réel : le service worker, l'empreinte SHA-256 qui reconnaît « cet appareil », les appels au serveur.
+const FAKE_PUSH = (endpoint) => `(() => {
+  const sub = { endpoint: ${JSON.stringify(endpoint)}, toJSON: () => ({ endpoint: ${JSON.stringify(endpoint)}, keys: { p256dh: 'BP'.padEnd(87, 'A'), auth: 'A'.repeat(22) } }), unsubscribe: async () => { localStorage.removeItem('fake-sub'); return true; } };
+  Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); // Chrome sans interface refuse d'office
+  Notification.requestPermission = async () => 'granted';
+  PushManager.prototype.subscribe = async function () { localStorage.setItem('fake-sub', '1'); return sub; };
+  PushManager.prototype.getSubscription = async function () { return localStorage.getItem('fake-sub') ? sub : null; };
+  return true;
+})()`;
+const fingerprintOf = (endpoint) => createHash('sha256').update(endpoint).digest('hex').slice(0, 16);
+
+test('Réglages › Notifications push : activer cet appareil, le reconnaître, régler, tester, retirer ; masquée sans capacité, sans service ou si l\'accès est refusé', { skip, timeout: 120000 }, async (t) => {
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/appareil-de-test';
+  const devices = [];
+  const calls = [];
+  const state = (fp) => ({ available: true, publicKey: 'BKey', maxDevices: 10, devices: devices.map((d) => ({ ...d, ...(fp ? { thisDevice: d.fp === fp } : {}) })) });
+  await withPage(t, {
+    capabilities: { pushAlerts: { url: '/api/account/push' } },
+    routes: [({ route }) => {
+      route('GET', '/api/account/push', (ctx) => state(ctx.query.get('fp')));
+      route('POST', '/api/account/push/subscribe', (ctx) => {
+        calls.push(['subscribe', ctx.body]);
+        devices.push({ id: 1, label: ctx.body.label, fp: fingerprintOf(ctx.body.subscription.endpoint), minSeverity: 'warning', sendRecovery: true, enabled: true, lastSentAt: null, lastError: null });
+        return { device: devices[0] };
+      });
+      route('PUT', '/api/account/push/1', (ctx) => { calls.push(['put', ctx.body]); Object.assign(devices[0], ctx.body); return { device: devices[0] }; });
+      route('POST', '/api/account/push/1/test', () => { calls.push(['test']); return { ok: true }; });
+      route('DELETE', '/api/account/push/1', () => { calls.push(['delete']); devices.length = 0; return { ok: true }; });
+    }],
+  }, async (page) => {
+    await page.run(FAKE_PUSH(endpoint));
+    const go = (path) => page.run(`history.pushState(null, '', '${path}'); dispatchEvent(new PopStateEvent('popstate'))`);
+    const section = "[...document.querySelectorAll('section')].find((x) => x.querySelector('h2')?.textContent === 'Notifications push')";
+    const button = (label) => `[...${section}.querySelectorAll('button')].find((b) => b.textContent.trim() === '${label}')`;
+    const wait = async (cond) => { for (let i = 0; i < 80 && !(await page.run(cond)); i++) await new Promise((r) => setTimeout(r, 100)); assert.equal(await page.run(cond), true, cond); };
+
+    await go('/app/reglages');
+    await wait(`!!${section}`);
+    assert.equal(await page.run(`!!${button('Activer sur cet appareil')}`), true, 'aucun appareil : on propose d\'activer celui-ci');
+
+    // Activation : abonnement du navigateur, puis enregistré sur le compte avec un nom proposé.
+    await page.run(`${button('Activer sur cet appareil')}.click()`);
+    await wait(`!!${section}.querySelector('.push-me')`);
+    assert.equal(calls[0][0], 'subscribe');
+    assert.equal(calls[0][1].subscription.endpoint, endpoint);
+    assert.match(calls[0][1].label, /^Chrome/);
+    assert.equal(await page.run(`!!${button('Activer sur cet appareil')}`), false, 'cet appareil est reconnu (empreinte SHA-256) : plus de bouton « Activer »');
+    assert.match(await page.run(`${section}.querySelector('.push-me').textContent`), /Cet appareil/);
+
+    // Chaque réglage s'enregistre dès qu'on le change.
+    await page.run(`(() => { const s = ${section}.querySelector('select'); s.value = 'critical'; s.dispatchEvent(new Event('change')); })()`);
+    await wait("true");
+    for (let i = 0; i < 50 && !calls.some((c) => c[0] === 'put'); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual(calls.find((c) => c[0] === 'put')[1], { minSeverity: 'critical' });
+    await page.run(`${section}.querySelector('input[type=checkbox]').click()`); // « Notifications actives »
+    for (let i = 0; i < 50 && calls.filter((c) => c[0] === 'put').length < 2; i++) await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual(calls.filter((c) => c[0] === 'put')[1][1], { enabled: false });
+
+    await page.run(`${button('Tester')}.click()`);
+    for (let i = 0; i < 50 && !calls.some((c) => c[0] === 'test'); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(calls.some((c) => c[0] === 'test'), 'message de test demandé');
+
+    // Après un rechargement de la vue : toujours reconnu (l'abonnement du navigateur subsiste).
+    await go('/app/alertes');
+    await go('/app/reglages');
+    await wait(`!!${section}?.querySelector('.push-me')`);
+
+    // Suppression : retiré du compte ET désabonné dans le navigateur ; la section propose de nouveau d'activer.
+    await page.run(`${button('Supprimer')}.click()`);
+    await wait(`!!${button('Activer sur cet appareil')}`);
+    assert.ok(calls.some((c) => c[0] === 'delete'));
+    assert.equal(await page.run("localStorage.getItem('fake-sub')"), null, 'l\'abonnement du navigateur est retiré aussi');
+  });
+
+  // Service non activé et plus aucun appareil à retirer : rien à montrer. Accès refusé : section masquée, le reste de Réglages fonctionne.
+  for (const [label, handler] of [['non activé', () => ({ available: false, publicKey: null, maxDevices: 10, devices: [] })], ['accès refusé', () => { throw Object.assign(new Error('Interdit'), { status: 403 }); }]]) {
+    await withPage(t, { capabilities: { pushAlerts: { url: '/api/account/push' } }, routes: [({ route }) => route('GET', '/api/account/push', handler)] }, async (page) => {
+      await page.run("history.pushState(null, '', '/app/reglages'); dispatchEvent(new PopStateEvent('popstate'))");
+      await page.run("T.until(() => /Notifications Telegram/.test(document.body.textContent))");
+      assert.ok(!/Notifications push/.test(await page.run('document.body.textContent')), `${label} : pas de section`);
+    });
+  }
 });

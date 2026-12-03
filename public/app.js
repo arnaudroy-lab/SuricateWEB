@@ -1793,6 +1793,126 @@ function openSiteForm(w, presetUrl = '', presetGroup = null) {
 
 const details = (title, kids, open = false) => h('details', { class: 'acc', open }, h('summary', {}, title, ic('chevron')), h('div', { class: 'in' }, kids));
 
+// ───────────── Notifications push (Web Push) ─────────────
+// Annoncées par le serveur (capacité `pushAlerts` { url }, voir src/app.js) ; le cœur auto-hébergé n'en annonce aucune et la section n'apparaît pas.
+// Le serveur garde les abonnements et envoie les messages ; ici : cet appareil s'abonne (autorisation du navigateur, sur un clic), et chaque appareil
+// du compte se règle ou se retire. Un échec de lecture (ex. accès refusé à un invité) masque simplement la section.
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+/** Nom proposé pour cet appareil (modifiable ensuite) : « Chrome · Android ». */
+function pushDeviceLabel() {
+  const ua = navigator.userAgent;
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : tr('Navigateur');
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+  return os ? `${browser} · ${os}` : browser;
+}
+/** Empreinte courte de l'adresse d'abonnement (16 caractères hexadécimaux de son SHA-256) : le serveur calcule la même, pour reconnaître cet appareil sans renvoyer l'adresse. */
+async function pushFingerprint(endpoint) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+  return [...new Uint8Array(digest)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+const pushKeyBytes = (b64url) => Uint8Array.from(atob(b64url.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function pushCall(method, path, body) {
+  const res = await fetch(path, { method, headers: { 'x-lang': lang, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || tr('Une erreur est survenue.'));
+  return data;
+}
+
+/** La section « Notifications push » de Réglages, ou null (pas annoncée, ou illisible). `url` : adresse annoncée par le serveur. */
+async function pushSection(url) {
+  if (!url) return null;
+  const box = h('section', { class: 'card card-pad' });
+  const SEVERITIES = [['info', tr('Tout, y compris les infos')], ['warning', tr('Attention et critique (recommandé)')], ['critical', tr('Critique uniquement')]];
+  const toggle = (input, title, desc) => h('label', { class: 'toggle-row' }, h('div', { class: 'tt' }, h('b', {}, title), h('span', {}, desc)), h('span', { class: 'switch' }, input, h('i')));
+
+  /** Relit l'état (serveur + abonnement de CET navigateur) et reconstruit la section. Retourne false si elle doit rester masquée. */
+  async function refresh() {
+    let reg = null;
+    let sub = null;
+    let fp = null;
+    if (pushSupported()) {
+      try {
+        // `ready` ne se résout jamais sans service worker enregistré : on n'attend pas plus de 3 s (Réglages ne doit jamais rester bloqué là).
+        reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => setTimeout(reject, 3000))]);
+        sub = await reg.pushManager.getSubscription();
+        fp = sub ? await pushFingerprint(sub.endpoint) : null;
+      } catch { reg = null; } // service worker indisponible (hors HTTPS…) : traité comme non pris en charge
+    }
+    let data;
+    try { data = await pushCall('GET', url + (fp ? `?fp=${fp}` : '')); } catch { return false; }
+    if (!data.available && !data.devices.length) return false; // non activé sur ce service, rien à retirer : rien à montrer
+    const known = data.devices.some((d) => d.thisDevice);
+    const nodes = [
+      h('h2', { style: { marginBottom: '4px' } }, tr('Notifications push')),
+      h('p', { class: 'muted', style: { marginBottom: '16px' } }, tr('Les alertes s\'affichent directement sur cet appareil, même quand l\'application est fermée, avec le nom du site et le titre de l\'alerte seulement.')),
+    ];
+
+    // Cet appareil : activer (autorisation du navigateur, abonnement, enregistrement sur le compte), ou dire pourquoi ce n'est pas possible.
+    if (!data.available) {
+      nodes.push(h('p', { class: 'hint' }, tr('Les notifications push ne sont pas activées sur ce service.')));
+    } else if (!reg) {
+      nodes.push(h('p', { class: 'hint' }, isIos() && !isInstalled()
+        ? tr('Sur iPhone et iPad, installez d\'abord SuricateWeb sur l\'écran d\'accueil (bouton Partager, puis « Sur l\'écran d\'accueil »), ouvrez-le depuis son icône, puis revenez ici.')
+        : tr('Ce navigateur ne prend pas en charge les notifications push.')));
+    } else if (Notification.permission === 'denied') {
+      nodes.push(h('p', { class: 'hint', style: { color: 'var(--crit)' } }, tr('Les notifications sont bloquées pour ce site dans votre navigateur : autorisez-les dans les réglages du site, puis rechargez cette page.')));
+    } else if (!known) {
+      const enable = h('button', { class: 'btn primary', onclick: guard(async (e) => {
+        const b = e.currentTarget; b.disabled = true;
+        try {
+          if (await Notification.requestPermission() !== 'granted') throw new Error(tr('Autorisation refusée : les notifications restent désactivées sur cet appareil.'));
+          const options = { userVisibleOnly: true, applicationServerKey: pushKeyBytes(data.publicKey) };
+          let created;
+          try {
+            created = await reg.pushManager.subscribe(options);
+          } catch (err) {
+            // Abonnement existant avec une autre clé de serveur (clés VAPID changées) : on le remplace.
+            if (err.name !== 'InvalidStateError') throw new Error(tr('Ce navigateur n\'a pas pu s\'abonner aux notifications.'));
+            await (await reg.pushManager.getSubscription())?.unsubscribe();
+            created = await reg.pushManager.subscribe(options);
+          }
+          await pushCall('POST', `${url}/subscribe`, { subscription: created.toJSON(), label: pushDeviceLabel() });
+          toast(tr('Notifications activées sur cet appareil.'));
+          await rebuild();
+        } finally { b.disabled = false; }
+      }) }, ic('bell'), tr('Activer sur cet appareil'));
+      nodes.push(h('div', { style: { marginBottom: '6px' } }, enable));
+    }
+
+    // Les appareils du compte : chaque réglage s'enregistre dès qu'on le change.
+    for (const d of data.devices) {
+      const save = guard(async (patch) => { await pushCall('PUT', `${url}/${d.id}`, patch); toast(tr('Enregistré.')); });
+      const name = h('input', { class: 'input', maxlength: '60', value: d.label, 'aria-label': tr('Nom de l\'appareil'), onchange: (e) => save({ label: e.target.value }) });
+      const sev = h('select', { class: 'input', value: d.minSeverity, onchange: (e) => save({ minSeverity: e.target.value }) }, ...SEVERITIES.map(([v, l]) => h('option', { value: v }, l)));
+      const recovery = h('input', { type: 'checkbox', checked: d.sendRecovery, onchange: (e) => save({ sendRecovery: e.target.checked }) });
+      const on = h('input', { type: 'checkbox', checked: d.enabled, onchange: (e) => save({ enabled: e.target.checked }) });
+      const test = guard(async (e) => {
+        const b = e.currentTarget; b.disabled = true;
+        try { await pushCall('POST', `${url}/${d.id}/test`); toast(tr('Test envoyé.')); } finally { b.disabled = false; }
+      });
+      const remove = guard(async () => {
+        await pushCall('DELETE', `${url}/${d.id}`);
+        if (d.thisDevice && sub) await sub.unsubscribe().catch(() => {}); // cet appareil cesse aussi de s'adresser au service de push
+        await rebuild();
+      });
+      nodes.push(h('div', { class: 'push-device' },
+        h('div', { class: 'push-head' }, name, d.thisDevice ? h('span', { class: 'push-me' }, tr('Cet appareil')) : null),
+        toggle(on, tr('Notifications actives'), d.lastError ? tr('Dernière erreur : {lastError}', { lastError: d.lastError }) : d.lastSentAt ? tr('Dernier envoi : {when}', { when: dt(d.lastSentAt) }) : tr('Aucun envoi pour l\'instant.')),
+        toggle(recovery, tr('Prévenir du rétablissement'), tr('Message « Rétabli » quand un incident disparaît.')),
+        h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, tr('Niveau minimal des notifications')), sev),
+        h('div', { class: 'push-actions' }, h('button', { class: 'btn', onclick: test }, ic('send'), tr('Tester')), h('button', { class: 'btn danger', onclick: remove }, ic('trash'), tr('Supprimer')))));
+    }
+    if (data.available && !data.devices.length && reg && Notification.permission !== 'denied' && known) nodes.push(h('p', { class: 'hint' }, tr('Aucun appareil pour l\'instant.')));
+    box.replaceChildren(...nodes);
+    return true;
+  }
+  /** Après un changement (activation, suppression) : la section est reconstruite sur place. */
+  async function rebuild() { try { await refresh(); } catch (e) { toast(e.message, 'err'); } }
+  return (await refresh()) ? box : null;
+}
+
 // ───────────── Réglages ─────────────
 async function viewSettings() {
   const s = await api('/settings');
@@ -1805,6 +1925,7 @@ async function viewSettings() {
   const mailMore = localHref(S.caps?.emailAlerts?.moreUrl);
   let mail = null;
   if (mailUrl) { try { const r = await fetch(mailUrl); if (r.ok) mail = await r.json(); } catch { /* section masquée */ } }
+  const pushNode = await pushSection(localHref(S.caps?.pushAlerts?.url)); // notifications push : capacité `pushAlerts` (voir src/app.js)
   const extSettings = EXT.settingsSection?.(s);
   const f = {
     token: h('input', { class: 'input mono', placeholder: t.tokenSet ? tr('{token}  (déjà enregistré)', { token: t.tokenMasked }) : '123456789:AAF…', autocomplete: 'off', spellcheck: false }),
@@ -1922,6 +2043,7 @@ async function viewSettings() {
         mail.lastError ? h('p', { class: 'hint', style: { color: 'var(--crit)' } }, tr('Dernière erreur : {lastError}', { lastError: mail.lastError })) : null,
         h('div', { class: 'input-group' }, h('button', { class: 'btn', onclick: testMail }, ic('send'), tr('Tester')), h('span', { class: 'hint' }, tr('Enregistre ces réglages puis envoie un message de test.'))),
         mailMore ? h('p', { class: 'hint', style: { marginTop: '12px' } }, tr('Pour écrire à d\'autres adresses, par groupe ou par site : '), h('a', { href: mailMore }, tr('page Notifications')), tr(' (selon votre forfait).')) : null) : null,
+      pushNode,
       h('section', { class: 'card card-pad' },
         h('h2', { style: { marginBottom: '14px' } }, tr('Détection')),
         h('div', { class: 'row' }, h('div', { class: 'field' }, h('label', {}, tr('Fréquence par défaut')), f.interval), h('div', { class: 'field' }, h('label', {}, tr('User-Agent par défaut')), f.ua)),
