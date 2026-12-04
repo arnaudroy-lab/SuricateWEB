@@ -275,7 +275,7 @@ export function extractFeatures(root, pageUrl) {
   const titleEl = findFirst(root, 'title');
   const f = {
     title: titleEl ? decodeEntities(rawText(titleEl)).replace(/\s+/g, ' ').trim() : '',
-    scripts: [], suspects: [], linkHosts: [], iframeHosts: [], formHosts: [], metaRefresh: '',
+    scripts: [], suspects: [], suspectContext: {}, linkHosts: [], iframeHosts: [], formHosts: [], metaRefresh: '',
   };
   const links = new Set();
   const iframes = new Set();
@@ -291,7 +291,13 @@ export function extractFeatures(root, pageUrl) {
           if (u) scripts.add(u);
         } else {
           const code = rawText(el);
-          if (code.length > 20 && SUSPICIOUS_JS.some((r) => r.test(code))) f.suspects.push(code.trim().slice(0, 140).replace(/\s+/g, ' '));
+          const hit = code.length > 20 ? SUSPICIOUS_JS.map((r) => r.exec(code)).find(Boolean) : null;
+          if (hit) {
+            // L'identité du script suspect reste le début du code (comparée d'un contrôle à l'autre) ; l'extrait montré dans l'alerte est centré sur le passage qui l'a fait repérer.
+            const key = code.trim().slice(0, 140).replace(/\s+/g, ' ');
+            f.suspects.push(key);
+            f.suspectContext[key] ??= `${hit.index > 60 ? '…' : ''}${code.slice(Math.max(0, hit.index - 60), hit.index + hit[0].length + 100).replace(/\s+/g, ' ').trim()}…`;
+          }
         }
         break;
       case 'a': {

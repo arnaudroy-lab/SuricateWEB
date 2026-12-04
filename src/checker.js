@@ -503,7 +503,7 @@ async function runCheckNow(id) {
     if (f) {
       if (f.suspects.length) {
         const fresh = f.suspects.filter((s) => !(state.suspects || []).includes(s));
-        if (fresh.length && baseline) add('script_suspect', 'critical', tr('Script JavaScript suspect (obfusqué / redirection)'), fresh[0]);
+        if (fresh.length && baseline) add('script_suspect', 'critical', tr('Script JavaScript suspect (obfusqué / redirection)'), fresh[0], { diffPreview: f.suspectContext?.[fresh[0]] });
       }
       if (c.title && baseline && state.title !== undefined && state.title !== f.title) add('title_changed', 'warning', tr('Le titre de la page a changé'), `« ${state.title} » → « ${f.title} »`);
       if (c.scripts && baseline && state.scripts) {
@@ -568,7 +568,7 @@ async function runCheckNow(id) {
       const ps = { ...(prevPages[href] || {}) };
       const pbaseline = !!ps.baseline;
       const tag = (title) => tr('{title} — page « {name} »', { title, name });
-      const padd = (type, sev, title, detail = '') => add(`page_${type}`, sev, tag(title), `${href}${detail ? `\n${detail}` : ''}`);
+      const padd = (type, sev, title, detail = '', extra = {}) => add(`page_${type}`, sev, tag(title), `${href}${detail ? `\n${detail}` : ''}`, extra);
       let problem = null;
       if (r.status === 'rejected') problem = describeError(r.reason).message;
       else if (isDownCode(r.value.status)) problem = tr('Erreur HTTP {status}', { status: r.value.status });
@@ -606,7 +606,7 @@ async function runCheckNow(id) {
       if (f) {
         if (pbaseline) {
           const fresh = f.suspects.filter((s) => !(ps.suspects || []).includes(s));
-          if (fresh.length) padd('script_suspect', 'critical', tr('Script JavaScript suspect (obfusqué / redirection)'), fresh[0]);
+          if (fresh.length) padd('script_suspect', 'critical', tr('Script JavaScript suspect (obfusqué / redirection)'), fresh[0], { diffPreview: f.suspectContext?.[fresh[0]] });
           if (c.title && ps.title !== undefined && ps.title !== f.title) padd('title_changed', 'warning', tr('Le titre de la page a changé'), `« ${ps.title} » → « ${f.title} »`);
           if (c.scripts && ps.scripts) {
             const added = f.scripts.filter((s) => !ps.scripts.includes(s));
