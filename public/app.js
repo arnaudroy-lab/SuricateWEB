@@ -288,7 +288,7 @@ function mountShell() {
       h('aside', { class: 'sidebar' },
         h('div', { class: 'brand' }, h('div', { class: 'logo' }, h('img', { src: '/icon-192.png', alt: '', width: 34, height: 34 })),
           h('div', {}, h('div', { class: 'brand-name' }, h('span', {}, ...brandName()), app.version ? h('span', { class: 'ver', title: tr('Version {version}', { version: app.version }) }, `v${app.version}`) : null), h('small', {}, tr('Surveillance de sites')))),
-        h('nav', { class: 'nav' }, nav(appHref(), 'dashboard', tr('Sites'), 'sites'), nav(appHref('alertes'), 'bell', tr('Alertes'), 'alertes'), nav(appHref('reglages'), 'settings', tr('Réglages'), 'reglages'),
+        h('nav', { class: 'nav' }, nav(appHref(), 'dashboard', tr('Sites'), 'sites'), nav(appHref('alertes'), 'bell', tr('Alertes'), 'alertes'), ...extPages().map((p) => nav(appHref(p.id), p.icon || 'shield', p.label, p.id)), nav(appHref('reglages'), 'settings', tr('Réglages'), 'reglages'),
           // Téléphone seulement (CSS) : ouvre le panneau « Menu » qui reprend ce que la barre du bas ne montre pas (forfait, liens de compte, Telegram, thème, déconnexion…).
           h('button', { class: 'nav-more', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'more-panel', onclick: () => toggleMore() }, ic('menu'), h('span', {}, tr('Menu')))),
         h('div', { class: 'side-foot' },
@@ -362,7 +362,8 @@ function paintPlanBox() {
 
 function updateNav() {
   const path = appPath();
-  const cur = path.startsWith('alertes') ? 'alertes' : path.startsWith('reglages') ? 'reglages' : 'sites';
+  const first = path.split('/')[0];
+  const cur = path.startsWith('alertes') ? 'alertes' : path.startsWith('reglages') ? 'reglages' : extPages().some((p) => p.id === first) ? first : 'sites';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === cur));
   const n = S.watches.reduce((s, w) => s + (w.unread?.critical || 0) + (w.unread?.warning || 0), 0);
   const b = $('#nav-badge');
@@ -437,6 +438,7 @@ async function route() {
     if (a === 'sites' && b) node = await viewDetail(Number(b), c || 'apercu', tok, Number(d) || null);
     else if (a === 'alertes') node = await viewAlerts();
     else if (a === 'reglages') node = await viewSettings();
+    else if (!b && extPages().some((p) => p.id === a)) node = await extPages().find((p) => p.id === a).render();
     else node = await viewDashboard();
     if (tok !== renderToken) return;
     const y = window.scrollY;
@@ -502,10 +504,14 @@ function empty(icon, title, text, ...actions) {
 //   ownsIncident(key)            vrai pour les incidents de l'extension (acquittables, ne comptent pas dans « à vérifier »)
 //   chips(w) / dots(w)           indicateurs d'un site dans la liste (colonne large / pastille compacte)
 //   pageActions(list)            boutons de l'en-tête de la liste des sites (promesse possible)
+//   pages()                      pages de l'application, avec une entrée dans le menu : [{ id, label, icon, render() }] ; `id` est le chemin (/app/<id>)
+//                                (lettres minuscules, chiffres, tirets ; jamais « sites », « alertes » ni « reglages »)
 //   tabs(w)                      onglets d'un site : [{ id, label, icon, badge?: { text, tone }, render() }]
 //   formSection(c, { urlInput }) section du formulaire d'un site : { node, read() → configuration }
 //   settingsSection(s)           section des réglages : { node, read() → champs ajoutés à l'enregistrement }
 let EXT = {};
+/** Pages de l'extension valides (un identifiant sûr, qui n'écrase aucune page du cœur). */
+const extPages = () => (EXT.pages?.() ?? []).filter((p) => /^[a-z][a-z0-9-]{1,30}$/.test(p?.id) && !['sites', 'alertes', 'reglages'].includes(p.id) && typeof p.render === 'function');
 async function loadExtension() {
   const url = S.caps?.uiModule;
   if (!url || !/^\/[^/]/.test(url)) return; // chemin du même site seulement
