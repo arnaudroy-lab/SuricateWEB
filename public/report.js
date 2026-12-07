@@ -10,4 +10,5 @@ try {
 // Bouton « Imprimer / PDF » du rapport.
 document.addEventListener('click', (e) => {
   if (e.target.closest?.('[data-print]')) window.print();
+  if (e.target.closest?.('[data-back]')) history.length > 1 ? history.back() : location.assign('/app/rapport');
 });

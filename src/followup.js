@@ -73,7 +73,7 @@ function expiryBlock(s, now, tz) {
 export function renderFollowup({ sites, watches, wanted, tz = 0, now = Date.now(), appName = 'SuricateWeb' }) {
   const has = (id) => wanted.includes(id);
   const extSections = followupSections().filter((s) => wanted.includes(s.id) && !['summary', 'todo', 'uptime', 'expiry'].includes(s.id));
-  const head = `<header class="rp-top">${brand()}<div class="rp-nav noprint"><button class="btn primary" type="button" data-print>${tr('Imprimer / PDF')}</button></div></header>
+  const head = `<header class="rp-top">${brand()}<div class="rp-nav noprint"><button class="btn" type="button" data-back>${tr('← Retour')}</button><button class="btn primary" type="button" data-print>${tr('Imprimer / PDF')}</button></div></header>
 <div class="rp-head"><h1>${tr('Rapport de suivi')}</h1><p>${esc(tr('État au {when} · {n}', { when: fmtDateTime(now, tz), n: plural(sites.length, tr('site'), tr('sites')) }))}</p></div>`;
 
   const todoCount = sites.reduce((t, s) => t + openIncidents(s).length, 0);

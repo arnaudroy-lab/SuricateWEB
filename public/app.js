@@ -1552,7 +1552,7 @@ async function viewFollowup() {
   root.append(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, tr('Rapport de suivi')), h('p', {}, tr('L\'état du moment des sites que vous choisissez : ce qu\'il reste à faire chez chaque client. Document pour vous, à imprimer ou enregistrer en PDF.')))));
 
   // ── Colonne de droite : ce qu'on inclut, et le bouton (toujours visible, même avec trente sites à parcourir) ──
-  const go = h('a', { class: 'btn primary lg', target: '_blank', rel: 'noopener noreferrer' }, ic('file'), tr('Créer le rapport'));
+  const go = h('a', { class: 'btn primary lg' }, ic('file'), tr('Créer le rapport'));
   go.addEventListener('click', (e) => { if (!ids.size || !sections.size) e.preventDefault(); });
   const siteCount = h('b', {});
   const sectionCount = h('span', { class: 'muted' });
