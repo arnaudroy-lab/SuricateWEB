@@ -1551,40 +1551,74 @@ async function viewFollowup() {
   const root = h('div', {});
   root.append(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, tr('Rapport de suivi')), h('p', {}, tr('L\'état du moment des sites que vous choisissez : ce qu\'il reste à faire chez chaque client. Document pour vous, à imprimer ou enregistrer en PDF.')))));
 
-  const go = h('a', { class: 'btn primary', target: '_blank', rel: 'noopener noreferrer' }, ic('file'), tr('Créer le rapport'));
-  const count = h('span', { class: 'muted', style: { marginLeft: '14px' } });
-  const boxes = new Map(); // id de site → case
-  const refresh = () => {
+  // ── Colonne de droite : ce qu'on inclut, et le bouton (toujours visible, même avec trente sites à parcourir) ──
+  const go = h('a', { class: 'btn primary lg', target: '_blank', rel: 'noopener noreferrer' }, ic('file'), tr('Créer le rapport'));
+  go.addEventListener('click', (e) => { if (!ids.size || !sections.size) e.preventDefault(); });
+  const siteCount = h('b', {});
+  const sectionCount = h('span', { class: 'muted' });
+  const sectionRows = opts.sections.map((x) => {
+    const box = h('input', { type: 'checkbox', checked: sections.has(x.id), onchange: (e) => { e.target.checked ? sections.add(x.id) : sections.delete(x.id); refresh(); } });
+    return h('label', { class: 'fu-opt' }, box, h('span', {}, x.label));
+  });
+
+  // ── Sites : recherche, groupes (case à état partiel), tuiles sur plusieurs colonnes ──
+  const tiles = new Map(); // id → { tile, box, w }
+  const groupsById = new Map(groups.map((g) => [g.id, g]));
+  const buckets = [...groups.map((g) => [g.name, list.filter((w) => w.groupId === g.id)]), [groups.length ? tr('Sans groupe') : tr('Tous les sites'), list.filter((w) => !groupsById.has(w.groupId))]].filter(([, ws]) => ws.length);
+  const groupViews = buckets.map(([name, ws]) => {
+    const box = h('input', { type: 'checkbox', 'aria-label': tr('Tout / rien') });
+    const count = h('span', { class: 'muted' });
+    const body = h('div', { class: 'fu-tiles' }, ...ws.map((w) => {
+      const host = hostOf(w.url);
+      const tbox = h('input', { type: 'checkbox', checked: ids.has(w.id), onchange: (e) => { e.target.checked ? ids.add(w.id) : ids.delete(w.id); refresh(); } });
+      const tile = h('label', { class: 'fu-tile' }, tbox, h('span', { class: `dot ${STATUS[w.status]?.cls || ''}`, title: STATUS[w.status]?.label || '' }),
+        h('span', { class: 'fu-name' }, w.name, w.name.toLowerCase().includes(host) ? null : h('small', { class: 'muted' }, host)));
+      tiles.set(w.id, { tile, box: tbox, w, host });
+      return tile;
+    }));
+    const visible = () => ws.filter((w) => !tiles.get(w.id).tile.hidden);
+    box.addEventListener('change', () => { for (const w of visible()) (box.checked ? ids.add(w.id) : ids.delete(w.id)); refresh(); });
+    const head = h('label', { class: 'fu-group-head' }, box, h('span', { class: 'fu-group-name' }, name), count);
+    const el = h('section', { class: 'fu-group' }, head, body);
+    return { el, box, count, ws, visible };
+  });
+
+  const search = h('input', { class: 'input', type: 'search', placeholder: tr('Rechercher un site…'), 'aria-label': tr('Rechercher'), oninput: (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    for (const { tile, w, host } of tiles.values()) tile.hidden = !!q && !`${w.name} ${host}`.toLowerCase().includes(q);
+    for (const g of groupViews) g.el.hidden = !g.visible().length;
+    none.hidden = !!groupViews.some((g) => !g.el.hidden);
+  } });
+  const none = h('p', { class: 'muted', hidden: true }, tr('Aucun site ne correspond.'));
+  const shown = () => [...tiles.values()].filter((t) => !t.tile.hidden).map((t) => t.w.id);
+
+  function refresh() {
     saveFollowup({ ids: [...ids], sections: [...sections] });
     const ok = ids.size > 0 && sections.size > 0;
-    // Toutes les cases de sections cochées : on n'écrit pas `sections` (le serveur prend alors tout, y compris ce qu'une mise à jour ajoutera).
     const q = new URLSearchParams({ ids: [...ids].join(','), sections: [...sections].join(','), tz: String(tzParam()) });
     go.setAttribute('href', ok ? `/api/followup?${q}` : '#');
     go.classList.toggle('disabled', !ok);
     go.setAttribute('aria-disabled', ok ? 'false' : 'true');
-    count.textContent = tr('{sites} · {sections}', { sites: plural(ids.size, tr('site sélectionné'), tr('sites sélectionnés')), sections: plural(sections.size, tr('section'), tr('sections')) });
-    for (const [id, box] of boxes) box.checked = ids.has(id);
-  };
-  go.addEventListener('click', (e) => { if (!ids.size || !sections.size) e.preventDefault(); });
+    siteCount.textContent = plural(ids.size, tr('site sélectionné'), tr('sites sélectionnés'));
+    sectionCount.textContent = ` · ${plural(sections.size, tr('section'), tr('sections'))}`;
+    for (const { tile, box, w } of tiles.values()) { box.checked = ids.has(w.id); tile.classList.toggle('on', ids.has(w.id)); }
+    for (const g of groupViews) {
+      const n = g.ws.filter((w) => ids.has(w.id)).length;
+      g.box.checked = n === g.ws.length;
+      g.box.indeterminate = n > 0 && n < g.ws.length;
+      g.count.textContent = `${n}/${g.ws.length}`;
+    }
+  }
 
-  const check = (checked, onchange, label, hint) => h('label', { class: 'check-row' }, h('input', { type: 'checkbox', checked, onchange }), h('span', {}, label, hint ? h('small', { class: 'muted' }, ` ${hint}`) : null));
-  const siteBox = (w) => {
-    const box = h('input', { type: 'checkbox', checked: ids.has(w.id), onchange: (e) => { e.target.checked ? ids.add(w.id) : ids.delete(w.id); refresh(); } });
-    boxes.set(w.id, box);
-    return h('label', { class: 'check-row' }, box, h('span', {}, w.name, h('small', { class: 'muted' }, ` ${hostOf(w.url)}`)));
-  };
-  const groupsById = new Map(groups.map((g) => [g.id, g]));
-  const buckets = [...groups.map((g) => [g.name, list.filter((w) => w.groupId === g.id)]), [groups.length ? tr('Sans groupe') : '', list.filter((w) => !groupsById.has(w.groupId))]].filter(([, ws]) => ws.length);
-  const sitesCard = h('div', { class: 'card' }, h('h2', {}, tr('Sites')),
-    h('div', { class: 'actions' },
-      h('button', { class: 'btn sm', type: 'button', onclick: () => { list.forEach((w) => ids.add(w.id)); refresh(); } }, tr('Tout sélectionner')),
-      h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { ids.clear(); refresh(); } }, tr('Aucun'))),
-    ...(list.length ? buckets.map(([name, ws]) => h('div', { class: 'check-group' },
-      name ? h('h4', {}, name, ' ', h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { const all = ws.every((w) => ids.has(w.id)); ws.forEach((w) => (all ? ids.delete(w.id) : ids.add(w.id))); refresh(); } }, tr('Tout / rien'))) : null,
-      ...ws.map(siteBox))) : [empty('dashboard', tr('Aucun site'), tr('Ajoutez un site pour pouvoir créer un rapport.'))]));
-  const dataCard = h('div', { class: 'card' }, h('h2', {}, tr('Données à inclure')),
-    ...opts.sections.map((x) => check(sections.has(x.id), (e) => { e.target.checked ? sections.add(x.id) : sections.delete(x.id); refresh(); }, x.label)));
-  root.append(h('div', { class: 'fu-grid' }, sitesCard, dataCard), h('div', { class: 'actions' }, go, count));
+  const sitesCard = h('div', { class: 'card fu-sites' },
+    h('div', { class: 'fu-bar' }, h('div', { class: 'search' }, ic('search'), search),
+      h('button', { class: 'btn sm', type: 'button', onclick: () => { shown().forEach((id) => ids.add(id)); refresh(); } }, tr('Tout sélectionner')),
+      h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { shown().forEach((id) => ids.delete(id)); refresh(); } }, tr('Aucun'))),
+    ...(list.length ? groupViews.map((g) => g.el) : [empty('dashboard', tr('Aucun site'), tr('Ajoutez un site pour pouvoir créer un rapport.'))]), none);
+  const side = h('aside', { class: 'card fu-side' },
+    h('h2', {}, tr('Données à inclure')), h('div', { class: 'fu-opts' }, ...sectionRows),
+    h('div', { class: 'fu-total' }, siteCount, sectionCount), go);
+  root.append(h('div', { class: 'fu' }, sitesCard, side));
   refresh();
   return root;
 }

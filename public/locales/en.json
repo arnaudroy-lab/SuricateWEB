@@ -722,7 +722,6 @@
  "Rapport de suivi": "Follow-up report",
  "L'état du moment des sites que vous choisissez : ce qu'il reste à faire chez chaque client. Document pour vous, à imprimer ou enregistrer en PDF.": "The current state of the sites you choose: what is left to do for each client. A document for you, to print or save as PDF.",
  "Créer le rapport": "Create the report",
- "{sites} · {sections}": "{sites} · {sections}",
  "site sélectionné": "site selected",
  "sites sélectionnés": "sites selected",
  "section": "section",
@@ -732,5 +731,6 @@
  "Tout / rien": "All / none",
  "Aucun site": "No sites",
  "Ajoutez un site pour pouvoir créer un rapport.": "Add a site to be able to create a report.",
- "Données à inclure": "Data to include"
+ "Données à inclure": "Data to include",
+ "Aucun site ne correspond.": "No site matches."
 }
