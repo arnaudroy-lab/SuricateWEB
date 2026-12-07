@@ -24,7 +24,7 @@ test('téléphone : le menu s\'ouvre au-dessus de la barre, se referme (bouton, 
   try {
     assert.equal(await shown(), false, 'fermé au chargement');
     assert.equal(await page.run(`document.querySelector('.nav-more').getAttribute('aria-expanded')`), 'false');
-    assert.deepEqual(await page.run(`[...document.querySelectorAll('.nav > *')].map((e) => e.querySelector('span').textContent.trim())`), ['Sites', 'Alertes', 'Réglages', 'Menu']);
+    assert.deepEqual(await page.run(`[...document.querySelectorAll('.nav > *')].map((e) => e.querySelector('span').textContent.trim())`), ['Sites', 'Alertes', 'Rapport', 'Réglages', 'Menu']);
 
     // Le bloc forfait (version hébergée) est dans le panneau : invisible barre fermée, visible menu ouvert. On le simule comme le fait paintPlanBox.
     await page.run(`(() => { const b = document.querySelector('#plan-box'); b.hidden = false; const a = document.createElement('a'); a.href = '/api/account/pages/forfaits'; a.textContent = 'Mon forfait'; b.append(a); })()`);

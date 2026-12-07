@@ -368,6 +368,8 @@ Chaque page est contrôlée en même temps que le site, avec ses réglages (dél
 
 ## Rapport mensuel et page de statut
 
+> Pour **vous** (et non pour le client), voir aussi le [rapport de suivi](#rapport-de-suivi-pour-vous) : l'état du moment de plusieurs sites.
+
 ### Rapport mensuel client
 
 Le bouton **Rapport** d'un site ouvre dans un nouvel onglet un document HTML prêt à envoyer à votre client : **Imprimer / PDF** l'enregistre au format PDF depuis le navigateur. Un bouton du même nom dans l'en-tête d'un **groupe** produit le rapport de **tous ses sites** (un groupe par client) : une synthèse, puis un chapitre par site.
@@ -378,6 +380,17 @@ Par défaut, c'est le **dernier mois entier** ; les boutons *Mois précédent* e
 - **Incidents détectés** : le nombre et les titres des alertes critiques et d'avertissement du mois, sans leur détail technique.
 - **Échéances** : certificat TLS et nom de domaine.
 
+
+### Rapport de suivi (pour vous)
+
+L'entrée **Rapport** du menu crée un document **pour votre suivi**, pas pour le client : l'état du moment des sites que vous cochez (un site, un groupe, tous). Vous choisissez aussi les données à inclure :
+
+- **Synthèse** : un tableau de tous les sites (état, nombre de points à traiter, disponibilité sur 30 jours).
+- **À faire** : les incidents encore ouverts de chaque site (les acquittés n'y sont plus) et le nombre d'alertes non lues.
+- **Disponibilité** sur 24 h et 30 jours.
+- **Échéances** : certificat TLS et nom de domaine, avec le nombre de jours restants.
+
+*Créer le rapport* ouvre le document dans un nouvel onglet, prêt pour **Imprimer / PDF**. Votre choix est mémorisé dans le navigateur. Adresse : `/api/followup?ids=1,2&sections=todo,expiry` (sans `ids` : tous les sites ; sans `sections` : toutes). La version hébergée peut y ajouter ses propres sections.
 
 ### Page de statut publique
 
@@ -471,6 +484,7 @@ src/env.js           chargement du .env (avant l'ouverture de la base)
 src/scheduler.js     planificateur (5 contrôles en parallèle)
 src/pages.js         pages supplémentaires d'un site : adresse résolue (même domaine) et nom affiché
 src/report.js        rapport mensuel (par site ou groupe) et page de statut publique : calculs et mise en page HTML
+src/followup.js      rapport de suivi (état du moment des sites choisis, sections cochables)
 src/scoped.js        accès aux données limité à un compte (ctx.data) : c'est par là que les routes lisent et écrivent
                      (réglages : db.js, deux niveaux — installation et compte)
 src/db.js            sites, groupes, contrôles, versions (gzip), alertes, réglages : tout le SQL de l'application, en SQL portable, fonctions asynchrones

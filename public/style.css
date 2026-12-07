@@ -823,3 +823,13 @@ textarea.input { height: auto; }
 @media (max-width: 380px) { .side-foot .lang-select { max-width: 76px; padding: 4px 0 4px 5px; font-size: 12px; } } /* petit téléphone : la version reste visible, le sélecteur se resserre */
 .lang-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .login-lang { margin: 14px 0 0; text-align: center; }
+
+/* Rapport de suivi : choix des sites et des données */
+.fu-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: start; margin-bottom: 16px; }
+.fu-grid .card h2 { margin-bottom: 10px; }
+.fu-grid .actions { margin-bottom: 8px; }
+.check-row { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; cursor: pointer; }
+.check-row input { margin-top: 3px; flex: none; }
+.check-group > h4 { display: flex; align-items: center; gap: 8px; }
+.btn.disabled { opacity: .55; pointer-events: none; }
+@media (max-width: 800px) { .fu-grid { grid-template-columns: 1fr; } }

@@ -288,7 +288,7 @@ function mountShell() {
       h('aside', { class: 'sidebar' },
         h('div', { class: 'brand' }, h('div', { class: 'logo' }, h('img', { src: '/icon-192.png', alt: '', width: 34, height: 34 })),
           h('div', {}, h('div', { class: 'brand-name' }, h('span', {}, ...brandName()), app.version ? h('span', { class: 'ver', title: tr('Version {version}', { version: app.version }) }, `v${app.version}`) : null), h('small', {}, tr('Surveillance de sites')))),
-        h('nav', { class: 'nav' }, nav(appHref(), 'dashboard', tr('Sites'), 'sites'), nav(appHref('alertes'), 'bell', tr('Alertes'), 'alertes'), ...extPages().map((p) => nav(appHref(p.id), p.icon || 'shield', p.label, p.id)), nav(appHref('reglages'), 'settings', tr('Réglages'), 'reglages'),
+        h('nav', { class: 'nav' }, nav(appHref(), 'dashboard', tr('Sites'), 'sites'), nav(appHref('alertes'), 'bell', tr('Alertes'), 'alertes'), nav(appHref('rapport'), 'file', tr('Rapport'), 'rapport'), ...extPages().map((p) => nav(appHref(p.id), p.icon || 'shield', p.label, p.id)), nav(appHref('reglages'), 'settings', tr('Réglages'), 'reglages'),
           // Téléphone seulement (CSS) : ouvre le panneau « Menu » qui reprend ce que la barre du bas ne montre pas (forfait, liens de compte, Telegram, thème, déconnexion…).
           h('button', { class: 'nav-more', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'more-panel', onclick: () => toggleMore() }, ic('menu'), h('span', {}, tr('Menu')))),
         h('div', { class: 'side-foot' },
@@ -363,7 +363,7 @@ function paintPlanBox() {
 function updateNav() {
   const path = appPath();
   const first = path.split('/')[0];
-  const cur = path.startsWith('alertes') ? 'alertes' : path.startsWith('reglages') ? 'reglages' : extPages().some((p) => p.id === first) ? first : 'sites';
+  const cur = path.startsWith('alertes') ? 'alertes' : path.startsWith('rapport') ? 'rapport' : path.startsWith('reglages') ? 'reglages' : extPages().some((p) => p.id === first) ? first : 'sites';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === cur));
   const n = S.watches.reduce((s, w) => s + (w.unread?.critical || 0) + (w.unread?.warning || 0), 0);
   const b = $('#nav-badge');
@@ -437,6 +437,7 @@ async function route() {
     let node;
     if (a === 'sites' && b) node = await viewDetail(Number(b), c || 'apercu', tok, Number(d) || null);
     else if (a === 'alertes') node = await viewAlerts();
+    else if (a === 'rapport') node = await viewFollowup();
     else if (a === 'reglages') node = await viewSettings();
     else if (!b && extPages().some((p) => p.id === a)) node = await extPages().find((p) => p.id === a).render();
     else node = await viewDashboard();
@@ -511,7 +512,7 @@ function empty(icon, title, text, ...actions) {
 //   settingsSection(s)           section des réglages : { node, read() → champs ajoutés à l'enregistrement }
 let EXT = {};
 /** Pages de l'extension valides (un identifiant sûr, qui n'écrase aucune page du cœur). */
-const extPages = () => (EXT.pages?.() ?? []).filter((p) => /^[a-z][a-z0-9-]{1,30}$/.test(p?.id) && !['sites', 'alertes', 'reglages'].includes(p.id) && typeof p.render === 'function');
+const extPages = () => (EXT.pages?.() ?? []).filter((p) => /^[a-z][a-z0-9-]{1,30}$/.test(p?.id) && !['sites', 'alertes', 'rapport', 'reglages'].includes(p.id) && typeof p.render === 'function');
 async function loadExtension() {
   const url = S.caps?.uiModule;
   if (!url || !/^\/[^/]/.test(url)) return; // chemin du même site seulement
@@ -1535,6 +1536,60 @@ async function viewAlerts() {
   root.append(alerts.length ? alertList(alerts) : empty('bell', tr('Aucune alerte'), tr('Tout est calme. Les alertes apparaîtront ici dès qu\'une anomalie est détectée.')));
   return root;
 }
+
+// ───────────── Rapport de suivi (pour soi : l'état du moment des sites choisis) ─────────────
+const loadFollowup = () => { try { const v = JSON.parse(localStorage.getItem('suricate-followup')); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+const saveFollowup = (v) => { try { localStorage.setItem('suricate-followup', JSON.stringify(v)); } catch { /* stockage indisponible : le choix ne sera pas mémorisé */ } };
+
+async function viewFollowup() {
+  const [list, groups, opts] = await Promise.all([api('/watches'), api('/groups'), api('/followup/options')]);
+  S.watches = list;
+  const saved = loadFollowup();
+  const ids = new Set((Array.isArray(saved.ids) ? saved.ids : list.map((w) => w.id)).filter((id) => list.some((w) => w.id === id)));
+  const known = opts.sections.map((x) => x.id);
+  const sections = new Set((Array.isArray(saved.sections) ? saved.sections : known).filter((id) => known.includes(id)));
+  const root = h('div', {});
+  root.append(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, tr('Rapport de suivi')), h('p', {}, tr('L\'état du moment des sites que vous choisissez : ce qu\'il reste à faire chez chaque client. Document pour vous, à imprimer ou enregistrer en PDF.')))));
+
+  const go = h('a', { class: 'btn primary', target: '_blank', rel: 'noopener noreferrer' }, ic('file'), tr('Créer le rapport'));
+  const count = h('span', { class: 'muted' });
+  const boxes = new Map(); // id de site → case
+  const refresh = () => {
+    saveFollowup({ ids: [...ids], sections: [...sections] });
+    const ok = ids.size > 0 && sections.size > 0;
+    // Toutes les cases de sections cochées : on n'écrit pas `sections` (le serveur prend alors tout, y compris ce qu'une mise à jour ajoutera).
+    const q = new URLSearchParams({ ids: [...ids].join(','), sections: [...sections].join(','), tz: String(tzParam()) });
+    go.setAttribute('href', ok ? `/api/followup?${q}` : '#');
+    go.classList.toggle('disabled', !ok);
+    go.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    count.textContent = tr('{sites} · {sections}', { sites: plural(ids.size, tr('site sélectionné'), tr('sites sélectionnés')), sections: plural(sections.size, tr('section'), tr('sections')) });
+    for (const [id, box] of boxes) box.checked = ids.has(id);
+  };
+  go.addEventListener('click', (e) => { if (!ids.size || !sections.size) e.preventDefault(); });
+
+  const check = (checked, onchange, label, hint) => h('label', { class: 'check-row' }, h('input', { type: 'checkbox', checked, onchange }), h('span', {}, label, hint ? h('small', { class: 'muted' }, ` ${hint}`) : null));
+  const siteBox = (w) => {
+    const box = h('input', { type: 'checkbox', checked: ids.has(w.id), onchange: (e) => { e.target.checked ? ids.add(w.id) : ids.delete(w.id); refresh(); } });
+    boxes.set(w.id, box);
+    return h('label', { class: 'check-row' }, box, h('span', {}, w.name, h('small', { class: 'muted' }, ` ${hostOf(w.url)}`)));
+  };
+  const groupsById = new Map(groups.map((g) => [g.id, g]));
+  const buckets = [...groups.map((g) => [g.name, list.filter((w) => w.groupId === g.id)]), [groups.length ? tr('Sans groupe') : '', list.filter((w) => !groupsById.has(w.groupId))]].filter(([, ws]) => ws.length);
+  const sitesCard = h('div', { class: 'card' }, h('h2', {}, tr('Sites')),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn sm', type: 'button', onclick: () => { list.forEach((w) => ids.add(w.id)); refresh(); } }, tr('Tout sélectionner')),
+      h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { ids.clear(); refresh(); } }, tr('Aucun'))),
+    ...(list.length ? buckets.map(([name, ws]) => h('div', { class: 'check-group' },
+      name ? h('h4', {}, name, ' ', h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { const all = ws.every((w) => ids.has(w.id)); ws.forEach((w) => (all ? ids.delete(w.id) : ids.add(w.id))); refresh(); } }, tr('Tout / rien'))) : null,
+      ...ws.map(siteBox))) : [empty('dashboard', tr('Aucun site'), tr('Ajoutez un site pour pouvoir créer un rapport.'))]));
+  const dataCard = h('div', { class: 'card' }, h('h2', {}, tr('Données à inclure')),
+    ...opts.sections.map((x) => check(sections.has(x.id), (e) => { e.target.checked ? sections.add(x.id) : sections.delete(x.id); refresh(); }, x.label)));
+  root.append(h('div', { class: 'fu-grid' }, sitesCard, dataCard), h('div', { class: 'actions' }, go, count));
+  refresh();
+  return root;
+}
+
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
 // ───────────── Formulaire d'ajout / modification ─────────────
 const CHECK_DEFS = [

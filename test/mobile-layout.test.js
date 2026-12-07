@@ -46,7 +46,7 @@ test('téléphone : la frise de 90 jours et la page tiennent en largeur, de 320 
   }
 });
 
-test('téléphone : la barre du bas tient en largeur (3 pages + Menu), le menu contient les icônes sur une ligne et la marque reste visible en haut', { skip, timeout: 90000 }, async () => {
+test('téléphone : la barre du bas tient en largeur (4 pages + Menu), le menu contient les icônes sur une ligne et la marque reste visible en haut', { skip, timeout: 90000 }, async () => {
   for (const width of [320, 360, 375, 414]) {
     const { page, open } = await mobilePage(width);
     try {

@@ -24,7 +24,7 @@ test('interface : adresses par chemin, navigation sans rechargement, précédent
 
     // Les liens du menu sont de vraies adresses ; un clic ne recharge pas la page (un marqueur posé sur window survit).
     const hrefs = await page.run('[...document.querySelectorAll(".nav a")].map((a) => a.getAttribute("href"))');
-    assert.deepEqual(hrefs, ['/app', '/app/alertes', '/app/reglages']);
+    assert.deepEqual(hrefs, ['/app', '/app/alertes', '/app/rapport', '/app/reglages']);
     await page.run('window.__marqueur = 1');
     await page.run('document.querySelector(\'.nav a[href="/app/reglages"]\').click()');
     await wait('document.querySelector(".settings")');

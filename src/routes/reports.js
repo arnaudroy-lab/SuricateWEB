@@ -2,7 +2,8 @@
 import { HttpError, sendHtml } from '../http.js';
 import { monthRange, siteReport, renderReport, serverTz } from '../report.js';
 import { clamp } from '../util.js';
-import { loadWatch } from './shared.js';
+import { loadWatch, summarize, buildCtx } from './shared.js';
+import { followupSections, renderFollowup } from '../followup.js';
 import { isLang, currentLang, runWithLang, tr } from '../i18n.js';
 
 /** `?lang=en` impose la langue du rapport (un client peut être d'une autre langue que le compte) ; sinon celle du compte. */
@@ -34,4 +35,25 @@ export default function register({ route }) {
     return sendHtml(ctx.res, renderReport({ title: g.name, sites: await Promise.all(members.map((w) => siteReport(w, range))), range, nav: { base: `/api/groups/${g.id}/report${langQuery(ctx)}` } }));
   }), { perm: 'report:read' });
 
+  // Rapport de suivi (pour soi, état du moment) : les sections proposées par l'application, selon le cœur et l'extension.
+  route('GET', '/api/followup/options', () => ({ sections: followupSections() }), { perm: 'report:read' });
+
+  // /api/followup?ids=1,2,3&sections=todo,expiry&tz=60 — sans `ids` : tous les sites du compte ; sans `sections` : toutes.
+  // Un id qui n'est pas un site du compte est simplement ignoré (jamais une erreur qui révélerait qu'il existe).
+  route('GET', '/api/followup', (ctx) => runWithLang(reportLang(ctx), async () => {
+    const mine = await ctx.data.listWatches();
+    const asked = (ctx.query.get('ids') || '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
+    const watches = asked.length ? asked.map((id) => mine.find((w) => w.id === id)).filter(Boolean) : mine;
+    if (!watches.length) throw new HttpError(400, tr('Aucun site sélectionné'));
+    if (watches.length > 200) throw new HttpError(400, tr('Trop de sites sélectionnés (200 au plus)'));
+    const known = followupSections().map((s) => s.id);
+    const given = (ctx.query.get('sections') ?? '').split(',').filter(Boolean);
+    const wanted = ctx.query.get('sections') === null ? known : given.filter((id) => known.includes(id));
+    if (!wanted.length) throw new HttpError(400, tr('Aucune section sélectionnée'));
+    const dash = await buildCtx(ctx);
+    const sites = [];
+    for (const w of watches) sites.push(await summarize(w, dash));
+    const tz = Math.round(clamp(ctx.query.get('tz'), -840, 840, serverTz()));
+    return sendHtml(ctx.res, renderFollowup({ sites, watches, wanted, tz }));
+  }), { perm: 'report:read' });
 }

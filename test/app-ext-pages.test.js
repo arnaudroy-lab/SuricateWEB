@@ -44,7 +44,7 @@ test('pages d\'extension : entrée de menu, adresse propre, vue rendue ; identif
   try {
     await wait('document.querySelector(".nav a")');
     const hrefs = await page.run('[...document.querySelectorAll(".nav a")].map((a) => a.getAttribute("href"))');
-    assert.deepEqual(hrefs, ['/app', '/app/alertes', '/app/exemple', '/app/reglages'], 'une seule entrée ajoutée, entre Alertes et Réglages');
+    assert.deepEqual(hrefs, ['/app', '/app/alertes', '/app/rapport', '/app/exemple', '/app/reglages'], 'une seule entrée ajoutée, après Rapport et avant Réglages');
     await page.run('document.querySelector(\'.nav a[href="/app/exemple"]\').click()');
     await wait('document.querySelector(".ext-page")');
     assert.equal(await page.run('location.pathname'), '/app/exemple');

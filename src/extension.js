@@ -16,6 +16,8 @@
 //   detailFields(w)                         champs ajoutés à la fiche d'un site (GET /api/watches/:id)
 //   watchSaved({ w, prev, created })        après création / modification d'un site (ex. planifier un premier relevé)
 //   reportData(w, range, now)               données ajoutées au rapport mensuel d'un site (sous `cms`) ; null = rien
+//   followupSections()                      sections ajoutées au rapport de suivi (état du moment, pour soi) : [{ id, label }] ; id en minuscules/chiffres/tirets
+//   followupCard(sectionId, w, now, tz)     HTML (une chaîne, déjà échappée) de cette section pour le site `w` ; '' = rien. Une erreur est journalisée, le rapport reste servi
 //   reportCard(data, range, tz)             HTML de la section du rapport (une chaîne) ; reportSummary(data) : { pending, security } cellules du tableau de synthèse
 //   routes                                  [(api) => void] : routes supplémentaires (comme l'option `routes` de createApp)
 //   publicHandlers                          [{ pattern: RegExp, handle(req, res, match) }] : adresses publiques HORS /api (ex. /exemple/<jeton>.json), GET seulement

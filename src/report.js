@@ -18,7 +18,7 @@ export const serverTz = () => -new Date().getTimezoneOffset();
 /** Un jour local en texte, à partir d'un horodatage UTC et du décalage. */
 const local = (t, tz) => new Date(t + tz * 60e3);
 export const fmtDate = (t, tz) => local(t, tz).toLocaleDateString(currentLocale(), { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
-const fmtDateTime = (t, tz) => local(t, tz).toLocaleString(currentLocale(), { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+export const fmtDateTime = (t, tz) => local(t, tz).toLocaleString(currentLocale(), { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const fmtShort = (t, tz) => local(t, tz).toLocaleString(currentLocale(), { timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Disponibilité tronquée, jamais arrondie vers le haut (99,9996 % ne doit pas s'afficher « 100 % »). */
@@ -158,16 +158,16 @@ body.rp{min-height:100vh;font-size:15px}
 `;
 
 /** En-tête de marque : fonction, car le slogan se traduit à l'affichage (langue du contexte), pas au chargement du module. */
-const brand = () => '<div class="brand"><div class="logo"><img src="/icon-192.png" alt="" width="40" height="40"></div><div><div class="brand-name"><span><span class="suricate">Suricate</span><span class="web">Web</span></span></div><small>' + tr('Surveillance de sites') + '</small></div></div>';
+export const brand = () => '<div class="brand"><div class="logo"><img src="/icon-192.png" alt="" width="40" height="40"></div><div><div class="brand-name"><span><span class="suricate">Suricate</span><span class="web">Web</span></span></div><small>' + tr('Surveillance de sites') + '</small></div></div>';
 
-const page = ({ title, body, head = '', refresh = 0 }) => `<!doctype html>
+export const page = ({ title, body, head = '', refresh = 0 }) => `<!doctype html>
 <html lang="${currentLang()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
 <title>${esc(title)}</title><link rel="stylesheet" href="/style.css"><style>${CSS}</style>${head}</head><body class="rp"><main class="rp-main">${body}</main></body></html>`;
 
 const barCls = (u) => (u == null ? 'none' : u >= 99.9 ? '' : u >= 95 ? 'warn' : 'bad');
-const upCls = (u) => (u == null ? 'mute' : u >= 99.9 ? 'ok' : u >= 99 ? 'warn' : 'crit');
+export const upCls = (u) => (u == null ? 'mute' : u >= 99.9 ? 'ok' : u >= 99 ? 'warn' : 'crit');
 const upPill = (u) => `<span class="pill ${upCls(u)}">${fmtPct(u)}</span>`;
 
 /** Barres jour par jour. Le détail de chaque jour est dans l'infobulle ET dans le libellé accessible : un écran tactile n'a pas de survol. */
