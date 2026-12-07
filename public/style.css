@@ -826,6 +826,7 @@ textarea.input { height: auto; }
 
 /* Rapport de suivi : choix des sites et des données */
 .fu { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+.fu-sites, .fu-side { padding: 20px; }
 .fu-side { position: sticky; top: 18px; display: flex; flex-direction: column; gap: 14px; }
 .fu-side h2 { margin: 0; font-size: 16px; }
 .fu-opts { display: flex; flex-direction: column; gap: 4px; }
@@ -847,4 +848,4 @@ textarea.input { height: auto; }
 .fu-name { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
 .fu-name small { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
 .btn.disabled { opacity: .55; pointer-events: none; }
-@media (max-width: 900px) { .fu { grid-template-columns: 1fr; } .fu-side { position: static; order: -1; } }
+@media (max-width: 900px) { .fu-sites, .fu-side { padding: 16px; } .fu { grid-template-columns: 1fr; } .fu-side { position: static; order: -1; } }
