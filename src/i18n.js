@@ -32,6 +32,7 @@ export function addTranslations(lang, entries) {
   const d = load(lang);
   for (const [k, v] of Object.entries(entries)) if (typeof v === 'string' && !Object.hasOwn(d, k)) d[k] = v;
   known = null; // l'index des textes connus est à refaire
+  memo.clear(); // et les résultats déjà calculés avec lui
 }
 
 /** Exécute `fn` avec cette langue (français si elle est inconnue). La valeur de `fn` est rendue telle quelle, promesse comprise. */
@@ -73,9 +74,27 @@ function buildKnown() {
   return { exact, templates };
 }
 
+// Mémoire des résultats : un titre ou un détail enregistré ne change pas d'une requête à l'autre, alors que le rapprocher des gabarits coûte cher
+// (une centaine de ms pour un détail de douze lignes : tout le tableau de bord et la liste des alertes le refaisaient à chaque affichage).
+// Clé : langue + texte. Bornée : une liste d'alertes ne doit pas faire grossir la mémoire sans fin ; vidée si les traductions changent.
+const memo = new Map();
+const MEMO_MAX = 5000;
+const MEMO_TEXT_MAX = 20000; // un texte énorme (extrait de page…) n'est pas gardé
+
 /** Retraduit un texte enregistré dans la langue du contexte (voir ci-dessus). Sans correspondance : le texte, inchangé. */
 export function retranslate(text) {
-  if (typeof text !== 'string' || text.length < 3) return text;
+  if (typeof text !== 'string' || text.length < 3 || text.length > MEMO_TEXT_MAX) return typeof text === 'string' && text.length >= 3 ? retranslateNow(text) : text;
+  const key = `${currentLang()}\0${text}`;
+  let out = memo.get(key);
+  if (out === undefined) {
+    out = retranslateNow(text);
+    if (memo.size >= MEMO_MAX) memo.clear();
+    memo.set(key, out);
+  }
+  return out;
+}
+
+function retranslateNow(text) {
   known ??= buildKnown();
   if (known.exact.has(text)) return tr(known.exact.get(text));
   const fill = (t, m) => tr(t.key, Object.fromEntries(t.names.map((n, i) => [n, retranslate(m[i + 1])])));

@@ -103,3 +103,19 @@ test('en-tête x-lang : la langue affichée par l\'interface prime sur celle du 
   assert.equal((await srv.put('/api/language', { language: 'klingon' }, { 'x-lang': 'en' })).json.error, 'Unknown language', 'x-lang: en');
   assert.equal((await srv.put('/api/language', { language: 'klingon' }, { 'x-lang': 'xx' })).json.error, 'Langue inconnue', 'valeur inconnue : ignorée');
 });
+
+test('textes enregistrés : résultat mémorisé par langue, et recalculé quand des traductions sont ajoutées', async () => {
+  const { retranslate, addTranslations } = await import('../src/i18n.js');
+  const en = (t) => runWithLang('en', () => retranslate(t));
+  const fr = (t) => runWithLang('fr', () => retranslate(t));
+  const detail = ['Le contenu de la page a changé', 'Le titre de la page a changé'].join('\n');
+  const attendu = 'The page content has changed\nThe page title has changed';
+  assert.equal(en(detail), attendu);
+  assert.equal(en(detail), attendu, 'deuxième appel (mémorisé) : même résultat');
+  assert.equal(fr(detail), detail, 'la langue fait partie de la clé : le français n\'hérite pas de l\'anglais');
+  assert.equal(en('Texte neuf du module'), 'Texte neuf du module', 'inconnu pour l\'instant');
+  addTranslations('en', { 'Texte neuf du module': 'New module text' });
+  assert.equal(en('Texte neuf du module'), 'New module text', 'une traduction ajoutée vide la mémoire');
+  const long = `${'x'.repeat(30000)} Le titre de la page a changé`;
+  assert.equal(en(long), long, 'texte énorme : traité sans être gardé');
+});
