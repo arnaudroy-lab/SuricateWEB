@@ -926,8 +926,14 @@ const listWatchIds = async (accountId) =>
 /** Derniers temps de réponse de chaque site (null = échec), du plus ancien au plus récent : { [siteId]: [ms…] }. */
 export async function sparklines(limit = 40, accountId = null) {
   const out = {};
-  for (const w of await listWatchIds(accountId)) {
-    out[w.id] = (await db.all('SELECT ms, ok FROM checks WHERE watch_id = ? ORDER BY id DESC LIMIT ?', [w.id, limit])).reverse().map((r) => (r.ok ? r.ms : null));
+  const ids = (await listWatchIds(accountId)).map((w) => w.id);
+  // Une requête par site, mais par lots concurrents : en série, chaque aller-retour vers une base distante s'ajoute (N × latence) ;
+  // un lot reste sous la taille d'un pool de connexions courant, pour ne pas affamer les autres requêtes. (Une seule requête à fenêtre
+  // lirait toute la table des contrôles ; l'index (watch_id, id) rend chaque lecture par site quasi instantanée.)
+  for (let i = 0; i < ids.length; i += 8) {
+    await Promise.all(ids.slice(i, i + 8).map(async (id) => {
+      out[id] = (await db.all('SELECT ms, ok FROM checks WHERE watch_id = ? ORDER BY id DESC LIMIT ?', [id, limit])).reverse().map((r) => (r.ok ? r.ms : null));
+    }));
   }
   return out;
 }
@@ -1008,15 +1014,33 @@ export async function downtimeBetween(watchId, from, to, now = Date.now()) {
   return t;
 }
 
-/** Disponibilité en % sur [from, to], bornée au début de la surveillance. null = pas assez de recul (< 1 min). */
-export async function uptimeBetween(watch, from, to, now = Date.now()) {
+/**
+ * Pannes qui touchent [from, maintenant], par site : { [siteId]: [{ start, end }] }. Une seule requête pour tout le tableau de bord,
+ * à passer à `uptimeBetween` (dernier paramètre) au lieu de l'interroger site par site.
+ */
+export async function outagesSince(from, accountId = null) {
+  const rows = accountId === null
+    ? await db.all('SELECT watch_id, start, "end" FROM outages WHERE "end" IS NULL OR "end" > ?', [from])
+    : await db.all('SELECT o.watch_id, o.start, o."end" FROM outages o JOIN watches w ON w.id = o.watch_id WHERE w.account_id = ? AND (o."end" IS NULL OR o."end" > ?)', [accountId, from]);
+  const out = {};
+  for (const r of rows) (out[r.watch_id] ||= []).push({ start: r.start, end: r.end });
+  return out;
+}
+
+/**
+ * Disponibilité en % sur [from, to], bornée au début de la surveillance. null = pas assez de recul (< 1 min).
+ * `outages` : les pannes du site déjà lues (voir outagesSince) ; sans elles, une requête les lit.
+ */
+export async function uptimeBetween(watch, from, to, now = Date.now(), outages = null) {
   to = Math.min(to, now);
   const start = Math.max(from, watch.createdAt);
   const span = to - start;
   if (span < 60e3) return { uptime: null, downtime: 0, outages: 0 };
-  const down = await downtimeBetween(watch.id, start, to, now);
-  const outages = (await db.get('SELECT COUNT(*) n FROM outages WHERE watch_id = ? AND start < ? AND ("end" IS NULL OR "end" > ?)', [watch.id, to, start])).n;
-  return { uptime: Math.max(0, 100 * (1 - down / span)), downtime: down, outages };
+  const rows = (outages ?? (await db.all('SELECT start, "end" FROM outages WHERE watch_id = ? AND start < ? AND ("end" IS NULL OR "end" > ?)', [watch.id, to, start])))
+    .filter((r) => r.start < to && (r.end == null || r.end > start));
+  let down = 0;
+  for (const r of rows) down += Math.max(0, Math.min(r.end ?? now, to) - Math.max(r.start, start));
+  return { uptime: Math.max(0, 100 * (1 - down / span)), downtime: down, outages: rows.length };
 }
 
 export const UPTIME_PERIODS = { '24h': 1, '7d': 7, '30d': 30, '90d': 90 };

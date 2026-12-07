@@ -15,7 +15,7 @@
 import {
   listWatches, getWatch, createWatch, listGroups, getGroup, createGroup, updateGroup, deleteGroup, applyLayout,
   getSnapshot, getScreenshot, getMaintenance, endMaintenance, queryAlerts, markEveryAlertRead, markAlertsRead, markWatchesAlertsRead,
-  unreadAlertCounts, domainExpiryAlertState, checkStatsSince, sparklines, latestScreenshots, activeMaintenanceMap, screenshotUsage,
+  unreadAlertCounts, domainExpiryAlertState, checkStatsSince, sparklines, outagesSince, latestScreenshots, activeMaintenanceMap, screenshotUsage,
 } from './db.js';
 import { HttpError } from './http.js';
 
@@ -101,6 +101,7 @@ export function scopedData(accountId, access = null) {
     domainExpiryAlertState: async () => onlyVisible(await domainExpiryAlertState(accountId)),
     checkStatsSince: async (since) => onlyVisible(await checkStatsSince(since, accountId)),
     sparklines: async (limit) => onlyVisible(await sparklines(limit, accountId)),
+    outagesSince: async (from) => onlyVisible(await outagesSince(from, accountId)),
     latestScreenshots: async () => onlyVisible(await latestScreenshots(accountId)),
     activeMaintenanceMap: async (now) => onlyVisible(await activeMaintenanceMap(now, accountId)),
     // Espace disque des captures : un chiffre du compte entier, que l'invité n'a pas à connaître.

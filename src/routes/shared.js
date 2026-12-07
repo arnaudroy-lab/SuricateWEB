@@ -135,8 +135,9 @@ export async function summarize(w, ctx) {
     title: w.state.title || '', finalUrl: w.state.finalUrl || '',
     incidents,
     unread, avgMs: stats.avgMs ?? null, spark: stats.spark || [],
-    uptime: domainOnly ? null : (await uptimeBetween(w, now - DAY_MS, now, now)).uptime,
-    uptime30: domainOnly ? null : (await uptimeBetween(w, now - 30 * DAY_MS, now, now)).uptime,
+    // Pannes lues d'un coup pour tout le tableau de bord (ctx.outages) : sinon deux requêtes par site, qui s'ajoutent sur une base distante.
+    uptime: domainOnly ? null : (await uptimeBetween(w, now - DAY_MS, now, now, ctx.outages ? ctx.outages[w.id] || [] : null)).uptime,
+    uptime30: domainOnly ? null : (await uptimeBetween(w, now - 30 * DAY_MS, now, now, ctx.outages ? ctx.outages[w.id] || [] : null)).uptime,
     tlsExpires: w.state.tls?.expires || null, domainExpires: w.state.rdap?.expires || null,
     maintenanceUntil: ctx.maint?.get(w.id)?.end ?? null,
     // Champs de l'extension (voir src/extension.js).
@@ -149,7 +150,7 @@ export async function buildCtx(ctx) {
   // Dernière alerte d'échéance déjà émise (domainExpiry) : sert à la retirer de l'accueil une fois lue.
   const stats = await ctx.data.checkStatsSince(Date.now() - 864e5);
   for (const [id, spark] of Object.entries(await ctx.data.sparklines(40))) (stats[id] ||= {}).spark = spark;
-  return { unread: await ctx.data.unreadAlertCounts(), stats, shots: await ctx.data.latestScreenshots(), domainExpiry: await ctx.data.domainExpiryAlertState(), maint: await ctx.data.activeMaintenanceMap() };
+  return { unread: await ctx.data.unreadAlertCounts(), stats, shots: await ctx.data.latestScreenshots(), domainExpiry: await ctx.data.domainExpiryAlertState(), maint: await ctx.data.activeMaintenanceMap(), outages: await ctx.data.outagesSince(Date.now() - 30 * DAY_MS) };
 }
 
 export const alertRow = (r) => ({
