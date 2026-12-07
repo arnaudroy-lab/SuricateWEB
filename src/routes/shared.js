@@ -113,6 +113,25 @@ export async function rememberDomainAck(id) {
   if (inc || cms.length) await updateWatch(id, { state });
 }
 
+/**
+ * Mesure des étapes d'une requête, renvoyée dans l'en-tête standard `Server-Timing` (visible dans l'onglet Réseau des outils du navigateur :
+ * Chrome › requête › Timing). Que des durées, rien de sensible. Sert à voir sur quelle étape un appel passe son temps sur une vraie base.
+ */
+export function stepTimer(ctx) {
+  const steps = [];
+  const t0 = performance.now();
+  const fn = async (name, work) => {
+    const a = performance.now();
+    try { return await work; } finally { steps.push([name, performance.now() - a]); }
+  };
+  fn.add = (name, ms) => steps.push([name, ms]);
+  fn.done = () => {
+    steps.push(['total', performance.now() - t0]);
+    ctx.headers['server-timing'] = steps.map(([n, ms]) => `${n};dur=${ms.toFixed(1)}`).join(', ');
+  };
+  return fn;
+}
+
 export async function summarize(w, ctx) {
   const quietDomain = domainExpiryAcked(w, ctx);
   const incidents = Object.entries(w.state.incidents || {}).map(([key, i]) => ({ key, ...i, title: retranslate(i.title), detail: retranslate(i.detail), ...((key === 'rdap_expiring' && quietDomain) || (isExtensionIncident(key) && extensionIncidentAcked(w, key, i)) ? { acked: true } : {}) }));
@@ -141,16 +160,20 @@ export async function summarize(w, ctx) {
     tlsExpires: w.state.tls?.expires || null, domainExpires: w.state.rdap?.expires || null,
     maintenanceUntil: ctx.maint?.get(w.id)?.end ?? null,
     // Champs de l'extension (voir src/extension.js).
-    ...hook('listFields', {}, w),
+    ...(ctx.hookMs ? ((t0) => { const f = hook('listFields', {}, w); ctx.hookMs.listFields += performance.now() - t0; return f; })(performance.now()) : hook('listFields', {}, w)),
   };
 }
 
 /** Chiffres du tableau de bord (alertes non lues, statistiques, captures, maintenances), pour les sites du compte seulement. */
-export async function buildCtx(ctx) {
+export async function buildCtx(ctx, step = (_name, work) => work) {
   // Dernière alerte d'échéance déjà émise (domainExpiry) : sert à la retirer de l'accueil une fois lue.
-  const stats = await ctx.data.checkStatsSince(Date.now() - 864e5);
-  for (const [id, spark] of Object.entries(await ctx.data.sparklines(40))) (stats[id] ||= {}).spark = spark;
-  return { unread: await ctx.data.unreadAlertCounts(), stats, shots: await ctx.data.latestScreenshots(), domainExpiry: await ctx.data.domainExpiryAlertState(), maint: await ctx.data.activeMaintenanceMap(), outages: await ctx.data.outagesSince(Date.now() - 30 * DAY_MS) };
+  const stats = await step('stats24h', ctx.data.checkStatsSince(Date.now() - 864e5));
+  for (const [id, spark] of Object.entries(await step('sparklines', ctx.data.sparklines(40)))) (stats[id] ||= {}).spark = spark;
+  return {
+    unread: await step('nonLues', ctx.data.unreadAlertCounts()), stats, shots: await step('captures', ctx.data.latestScreenshots()),
+    domainExpiry: await step('echeances', ctx.data.domainExpiryAlertState()), maint: await step('maintenances', ctx.data.activeMaintenanceMap()),
+    outages: await step('pannes', ctx.data.outagesSince(Date.now() - 30 * DAY_MS)),
+  };
 }
 
 export const alertRow = (r) => ({

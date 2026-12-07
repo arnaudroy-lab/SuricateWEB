@@ -7,13 +7,20 @@ import { removeWatchShots, pruneWatchShots } from '../screenshot.js';
 import { fetchPage, analyze, describeError } from '../checker.js';
 import { bus } from '../events.js';
 import { registrable } from '../util.js';
-import { normalizeUrl, assertUrlAllowed, SELECTOR_CHECK, RESET_KEYS, rememberDomainAck, summarize, buildCtx, watchInput, loadWatch } from './shared.js';
+import { normalizeUrl, assertUrlAllowed, SELECTOR_CHECK, RESET_KEYS, rememberDomainAck, summarize, buildCtx, stepTimer, watchInput, loadWatch } from './shared.js';
 
 export default function register({ route }) {
   route('GET', '/api/watches', async (ctx) => {
-    const dash = await buildCtx(ctx);
+    const step = stepTimer(ctx); // durée de chaque étape dans l'en-tête Server-Timing
+    const dash = await buildCtx(ctx, step);
     const out = [];
-    for (const w of await ctx.data.listWatches()) out.push(await summarize(w, dash));
+    const list = await step('sites', ctx.data.listWatches());
+    dash.hookMs = { listFields: 0 };
+    const t0 = performance.now();
+    for (const w of list) out.push(await summarize(w, dash));
+    step.add('resume', performance.now() - t0);
+    step.add('extension', dash.hookMs.listFields);
+    step.done();
     return out;
   }, { perm: 'site:read' });
 

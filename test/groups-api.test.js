@@ -155,3 +155,10 @@ test('export puis import dans une autre installation : groupes recréés par leu
     await fourth.stop();
   }
 });
+
+test('la liste des sites annonce la durée de chaque étape (Server-Timing)', async () => {
+  await site('Chrono');
+  const r = await srv.get('/api/watches');
+  const steps = Object.fromEntries(String(r.headers.get('server-timing')).split(', ').map((p) => { const [n, d] = p.split(';dur='); return [n, Number(d)]; }));
+  for (const n of ['stats24h', 'sparklines', 'nonLues', 'captures', 'echeances', 'maintenances', 'pannes', 'sites', 'resume', 'extension', 'total']) assert.ok(Number.isFinite(steps[n]) && steps[n] >= 0, `étape « ${n} » : ${r.headers.get('server-timing')}`);
+});
