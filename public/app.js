@@ -1552,7 +1552,7 @@ async function viewFollowup() {
   root.append(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, tr('Rapport de suivi')), h('p', {}, tr('L\'état du moment des sites que vous choisissez : ce qu\'il reste à faire chez chaque client. Document pour vous, à imprimer ou enregistrer en PDF.')))));
 
   const go = h('a', { class: 'btn primary', target: '_blank', rel: 'noopener noreferrer' }, ic('file'), tr('Créer le rapport'));
-  const count = h('span', { class: 'muted' });
+  const count = h('span', { class: 'muted', style: { marginLeft: '14px' } });
   const boxes = new Map(); // id de site → case
   const refresh = () => {
     saveFollowup({ ids: [...ids], sections: [...sections] });
