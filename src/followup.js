@@ -79,7 +79,7 @@ export function renderFollowup({ sites, watches, wanted, tz = 0, now = Date.now(
   const todoCount = sites.reduce((t, s) => t + openIncidents(s).length, 0);
   const summary = has('summary') ? `<div class="card rp-card"><h2>${tr('Synthèse')}</h2><table class="rp-table"><thead><tr><th>${tr('Site')}</th><th>${tr('État')}</th><th class="r">${tr('À faire')}</th><th class="r">${tr('Disponibilité 30 j')}</th></tr></thead><tbody>${sites.map((s) => {
     const n = openIncidents(s).length;
-    return `<tr><td><b>${esc(s.name)}</b><br><span class="muted rp-small">${esc(hostOf(s.url))}</span></td><td>${statusPill(s.status)}</td><td class="r">${n ? `<span class="pill ${n ? 'warn' : 'ok'}">${n}</span>` : '<span class="pill ok">0</span>'}</td><td class="r">${s.mode === 'domain' ? '—' : esc(fmtPct(s.uptime30))}</td></tr>`;
+    return `<tr><td><b>${esc(s.name)}</b>${hostOf(s.url) === s.name ? '' : `<br><span class="muted rp-small">${esc(hostOf(s.url))}</span>`}</td><td>${statusPill(s.status)}</td><td class="r">${n ? `<span class="pill ${n ? 'warn' : 'ok'}">${n}</span>` : '<span class="pill ok">0</span>'}</td><td class="r">${s.mode === 'domain' ? '—' : esc(fmtPct(s.uptime30))}</td></tr>`;
   }).join('')}</tbody></table><p class="muted rp-small">${tr('{n} à traiter au total.', { n: plural(todoCount, tr('point'), tr('points')) })}</p></div>` : '';
 
   const body = sites.map((s, i) => {
@@ -93,7 +93,7 @@ export function renderFollowup({ sites, watches, wanted, tz = 0, now = Date.now(
       if (typeof html === 'string' && html) parts.push(html);
     }
     if (!parts.length) return '';
-    return `<section class="rp-site ${i ? 'rp-sep' : ''}"><div class="card rp-card"><h2>${esc(s.name)} <span class="muted rp-small">· ${esc(hostOf(s.url))}</span> ${statusPill(s.status)}</h2>${parts.join('')}</div></section>`;
+    return `<section class="rp-site ${i ? 'rp-sep' : ''}"><div class="card rp-card"><h2>${esc(s.name)}${hostOf(s.url) === s.name ? '' : ` <span class="muted rp-small">· ${esc(hostOf(s.url))}</span>`} ${statusPill(s.status)}</h2>${parts.join('')}</div></section>`;
   }).join('\n');
   const foot = `<footer class="rp-foot">${esc(tr('Rapport de suivi généré par {app} le {when}. Document interne : ne pas remettre au client.', { app: appName, when: fmtDateTime(now, tz) }))}</footer>`;
   return page({ title: tr('Rapport de suivi'), body: head + summary + body + foot, head: '<script src="/report.js" defer></script>' });

@@ -110,7 +110,7 @@ const CSS = `
 body.rp{min-height:100vh;font-size:15px}
 .rp-main{max-width:920px;margin:0 auto;padding:28px 18px 56px}
 .rp-top{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;margin-bottom:26px}
-.rp-top .brand{display:flex;padding:0}.rp-top .brand .logo{width:40px;height:40px}.rp-top .brand-name{font-size:19px}
+.rp-top .brand{display:flex;padding:0;position:static;height:auto;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.rp-top .brand small{display:block}.rp-top .brand .logo{width:40px;height:40px}.rp-top .brand-name{font-size:19px}
 .rp-nav{display:flex;flex-wrap:wrap;gap:8px}
 .rp-main .btn[aria-disabled=true]{opacity:.45;pointer-events:none}
 .rp-head{margin:0 0 22px}
@@ -126,7 +126,7 @@ body.rp{min-height:100vh;font-size:15px}
 .rp-stat b{display:block;font:700 28px/1.15 var(--sw-font-display);letter-spacing:-.02em}
 .rp-stat b.ok{color:var(--sw-ok)}.rp-stat b.warn{color:var(--sw-warn)}.rp-stat b.crit{color:var(--sw-alert)}
 .rp-stat span{display:block;margin-top:2px;font-size:13px;color:var(--sw-muted)}
-@media (max-width:640px){.rp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-head h1{font-size:27px}.rp-card{padding:16px}.rp-stat b{font-size:24px}}
+@media (max-width:640px){.rp-card{overflow-x:auto}.rp-table{font-size:13px}.rp-table th,.rp-table td{padding:8px 5px}.rp-table th{font-size:10.5px;letter-spacing:.02em}.rp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-head h1{font-size:27px}.rp-card{padding:16px}.rp-stat b{font-size:24px}}
 .rp-table{width:100%;border-collapse:collapse;font-size:14px}
 .rp-table th,.rp-table td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--sw-divider);vertical-align:top}
 .rp-table th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--sw-muted);font-weight:650}
