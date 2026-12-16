@@ -246,3 +246,20 @@ export async function watchInput(ctx, body, existing) {
 
 /** Le site de l'adresse (:id) s'il est au compte de l'utilisateur, sinon 404. */
 export const loadWatch = (ctx) => ctx.data.requireWatch(Number(ctx.params.id));
+
+/**
+ * Configuration d'un site telle qu'on la montre à un lecteur qui ne peut pas la modifier (invité en lecture seule) :
+ * sans les secrets. La fiche d'un site n'exige que « site:read » : renvoyer la configuration brute donnerait à tout invité
+ * l'adresse secrète de la page d'état et les jetons de l'extension (ex. jeton de lecture du plugin CMS).
+ * L'extension déclare ses secrets par le crochet `redactConfig(cms)` ; sans lui, on ne transmet pas sa configuration du tout.
+ */
+export function viewConfig(config) {
+  const out = { ...config };
+  if (out.statusPage) out.statusPage = { ...out.statusPage, token: '' };
+  if (out.cms !== undefined) {
+    const redacted = hook('redactConfig', undefined, out.cms);
+    if (redacted === undefined) delete out.cms;
+    else out.cms = redacted;
+  }
+  return out;
+}

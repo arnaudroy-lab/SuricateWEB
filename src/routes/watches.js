@@ -7,7 +7,7 @@ import { removeWatchShots, pruneWatchShots } from '../screenshot.js';
 import { fetchPage, analyze, describeError } from '../checker.js';
 import { bus } from '../events.js';
 import { registrable } from '../util.js';
-import { normalizeUrl, assertUrlAllowed, SELECTOR_CHECK, RESET_KEYS, rememberDomainAck, summarize, buildCtx, stepTimer, watchInput, loadWatch } from './shared.js';
+import { normalizeUrl, assertUrlAllowed, SELECTOR_CHECK, RESET_KEYS, rememberDomainAck, summarize, buildCtx, stepTimer, watchInput, loadWatch, viewConfig } from './shared.js';
 
 export default function register({ route }) {
   route('GET', '/api/watches', async (ctx) => {
@@ -39,9 +39,10 @@ export default function register({ route }) {
     const w = await ctx.data.requireWatch(Number(ctx.params.id));
     const checks = await recentChecks(w.id, 200);
     const { state } = w;
+    const mayEdit = await ctx.can('site:update', w); // sans ce droit, la configuration est montrée sans ses secrets
     return {
       ...(await summarize(w, await buildCtx(ctx))),
-      config: w.config,
+      config: mayEdit ? w.config : viewConfig(w.config),
       createdAt: w.createdAt,
       checks,
       signals: {
