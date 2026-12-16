@@ -1,6 +1,7 @@
 // Rapports mensuels clients (un site, ou un groupe entier) : HTML imprimable ou enregistrable en PDF.
 import { HttpError, sendHtml } from '../http.js';
 import { monthRange, siteReport, renderReport, serverTz } from '../report.js';
+import { hook } from '../extension.js';
 import { clamp } from '../util.js';
 import { loadWatch, summarize, buildCtx } from './shared.js';
 import { followupSections, renderFollowup } from '../followup.js';
@@ -9,6 +10,14 @@ import { isLang, currentLang, runWithLang, tr } from '../i18n.js';
 /** `?lang=en` impose la langue du rapport (un client peut être d'une autre langue que le compte) ; sinon celle du compte. */
 const reportLang = (ctx) => (isLang(ctx.query.get('lang')) ? ctx.query.get('lang') : currentLang());
 const langQuery = (ctx) => (isLang(ctx.query.get('lang')) ? `?lang=${ctx.query.get('lang')}` : '');
+
+/**
+ * Identité de l'agence pour ce rapport (crochet facultatif `reportBrand(ctx)`, voir extension.js). Un crochet qui échoue ne doit jamais
+ * empêcher de servir le rapport : on retombe sur le rapport SuricateWeb habituel.
+ */
+async function agencyBrand(ctx) {
+  try { return await hook('reportBrand', null, ctx); } catch (e) { console.error('reportBrand :', e?.message || e); return null; }
+}
 
 export default function register({ route }) {
   function reportRange(ctx) {
@@ -22,7 +31,7 @@ export default function register({ route }) {
   route('GET', '/api/watches/:id/report', (ctx) => runWithLang(reportLang(ctx), async () => {
     const w = await loadWatch(ctx);
     const range = reportRange(ctx);
-    return sendHtml(ctx.res, renderReport({ title: `${w.name} · ${new URL(w.url).hostname.replace(/^www\./, '')}`, sites: [await siteReport(w, range)], range, nav: { base: `/api/watches/${w.id}/report${langQuery(ctx)}` } }));
+    return sendHtml(ctx.res, renderReport({ title: `${w.name} · ${new URL(w.url).hostname.replace(/^www\./, '')}`, sites: [await siteReport(w, range)], range, nav: { base: `/api/watches/${w.id}/report${langQuery(ctx)}` }, brand: await agencyBrand(ctx) }));
   }), { perm: 'report:read' });
 
   // Un groupe (un client) : tous ses sites dans un seul rapport.
@@ -32,7 +41,7 @@ export default function register({ route }) {
     const members = (await ctx.data.listWatches()).filter((w) => w.groupId === g.id);
     if (!members.length) throw new HttpError(400, tr('Ce groupe ne contient aucun site'));
     const range = reportRange(ctx);
-    return sendHtml(ctx.res, renderReport({ title: g.name, sites: await Promise.all(members.map((w) => siteReport(w, range))), range, nav: { base: `/api/groups/${g.id}/report${langQuery(ctx)}` } }));
+    return sendHtml(ctx.res, renderReport({ title: g.name, sites: await Promise.all(members.map((w) => siteReport(w, range))), range, nav: { base: `/api/groups/${g.id}/report${langQuery(ctx)}` }, brand: await agencyBrand(ctx) }));
   }), { perm: 'report:read' });
 
   // Rapport de suivi (pour soi, état du moment) : les sections proposées par l'application, selon le cœur et l'extension.

@@ -17,6 +17,8 @@
 //                                           aucun secret (jeton, adresse privée)
 //   watchSaved({ w, prev, created })        après création / modification d'un site (ex. planifier un premier relevé)
 //   reportData(w, range, now)               données ajoutées au rapport mensuel d'un site (sous `cms`) ; null = rien
+//   reportBrand(ctx)                        identité d'agence du rapport mensuel remis au client (sites et groupes) : null, ou { name, logo, color, footer, hideApp }
+//                                           (logo : data URI PNG/JPEG/WebP ; color : #rrggbb). Le cœur revalide tout ; une erreur = rapport SuricateWeb habituel
 //   followupSections()                      sections ajoutées au rapport de suivi (état du moment, pour soi) : [{ id, label }] ; id en minuscules/chiffres/tirets
 //   followupCard(sectionId, w, now, tz)     HTML (une chaîne, déjà échappée) de cette section pour le site `w` ; '' = rien. Une erreur est journalisée, le rapport reste servi
 //   reportCard(data, range, tz)             HTML de la section du rapport (une chaîne) ; reportSummary(data) : { pending, security } cellules du tableau de synthèse

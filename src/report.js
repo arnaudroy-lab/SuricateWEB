@@ -160,6 +160,41 @@ body.rp{min-height:100vh;font-size:15px}
 /** En-tête de marque : fonction, car le slogan se traduit à l'affichage (langue du contexte), pas au chargement du module. */
 export const brand = () => '<div class="brand"><div class="logo"><img src="/icon-192.png" alt="" width="40" height="40"></div><div><div class="brand-name"><span><span class="suricate">Suricate</span><span class="web">Web</span></span></div><small>' + tr('Surveillance de sites') + '</small></div></div>';
 
+const LOGO_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+/**
+ * Identité d'agence fournie par l'extension (crochet `reportBrand`) : le cœur ne lui fait pas confiance et revalide tout (longueurs, image
+ * en data URI PNG/JPEG/WebP seulement, couleur #rrggbb). Renvoie null s'il n'y a ni nom ni logo exploitable : le rapport reste celui de SuricateWeb.
+ */
+export function sanitizeBrand(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const name = typeof raw.name === 'string' ? raw.name.replace(/[\r\n]+/g, ' ').trim().slice(0, 80) : '';
+  const logo = typeof raw.logo === 'string' && raw.logo.length <= 300_000 && LOGO_RE.test(raw.logo) ? raw.logo : '';
+  if (!name && !logo) return null;
+  return {
+    name, logo,
+    color: typeof raw.color === 'string' && COLOR_RE.test(raw.color) ? raw.color.toLowerCase() : '',
+    footer: typeof raw.footer === 'string' ? raw.footer.replace(/[\r\n]+/g, ' ').trim().slice(0, 300) : '',
+    hideApp: raw.hideApp === true,
+  };
+}
+
+/** En-tête de l'agence : son logo et son nom, jamais ceux de SuricateWeb. Sans identité : l'en-tête habituel. */
+export function brandHeader(b) {
+  if (!b) return brand();
+  const logo = b.logo ? `<div class="logo"><img src="${b.logo}" alt="" style="max-width:100%;max-height:100%;object-fit:contain"></div>` : '';
+  return `<div class="brand">${logo}<div><div class="brand-name">${esc(b.name)}</div></div></div>`;
+}
+
+/** Couleur de l'agence : remplace l'accent du rapport ; texte noir ou blanc sur les aplats selon la luminance. */
+function brandStyle(b) {
+  if (!b?.color) return '';
+  const [r, g, bl] = [1, 3, 5].map((i) => parseInt(b.color.slice(i, i + 2), 16));
+  const on = (0.299 * r + 0.587 * g + 0.114 * bl) > 150 ? '#07172f' : '#ffffff';
+  return `<style>html body.rp{--accent:${b.color};--accent-hover:${b.color};--accent-ink:${b.color};--accent-soft:color-mix(in srgb,${b.color} 14%,transparent);--on-accent:${on};--sw-accent:${b.color}}</style>`;
+}
+
 export const page = ({ title, body, head = '', refresh = 0 }) => `<!doctype html>
 <html lang="${currentLang()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}
@@ -229,18 +264,19 @@ function siteSection(s, range, { multi = false } = {}) {
  * Rapport HTML : un site, ou plusieurs (un groupe) avec un tableau de synthèse.
  * `nav` : { base } adresse de la page sans le paramètre « month », pour les liens mois précédent / suivant.
  */
-export function renderReport({ title, sites, range, nav, generatedAt = Date.now(), appName = 'SuricateWeb' }) {
+export function renderReport({ title, sites, range, nav, generatedAt = Date.now(), appName = 'SuricateWeb', brand: agency = null }) {
   const tz = range.tz;
+  const ag = sanitizeBrand(agency);
   const multi = sites.length > 1;
   const extCols = !!getExtension()?.reportSummary; // colonnes de synthèse de l'extension
   const link = (month, text, cls = '') => (month ? `<a class="btn ${cls}" href="${esc(`${nav.base}${nav.base.includes('?') ? '&' : '?'}month=${month}&tz=${tz}`)}">${text}</a>` : `<a class="btn" aria-disabled="true">${text}</a>`);
-  const head = `<header class="rp-top">${brand()}<div class="rp-nav noprint">${link(range.prev, tr('← Mois précédent'))}${link(range.next, tr('Mois suivant →'))}<button class="btn primary" type="button" data-print>${tr('Imprimer / PDF')}</button></div></header>
+  const head = `<header class="rp-top">${brandHeader(ag)}<div class="rp-nav noprint">${link(range.prev, tr('← Mois précédent'))}${link(range.next, tr('Mois suivant →'))}<button class="btn primary" type="button" data-print>${tr('Imprimer / PDF')}</button></div></header>
 <div class="rp-head"><h1>Rapport mensuel — ${esc(range.label)}</h1><p>${esc(title)}${range.partial ? tr(' · mois en cours (jusqu’à ce jour)') : ''}</p></div>`;
   const summary = multi ? `<div class="card rp-card"><h2>${tr('Synthèse')}</h2><table class="rp-table"><thead><tr><th>${tr('Site')}</th><th class="r">${tr('Disponibilité')}</th><th class="r">${tr('Pannes')}</th><th class="r">${tr('Incidents')}</th>${extCols ? `<th class="r">${tr('Mises à jour en attente')}</th><th class="r">${tr('Sécurité')}</th>` : ''}</tr></thead><tbody>${sites.map((s) => `<tr>
 <td><b>${esc(s.name)}</b><br><span class="muted rp-small">${esc(s.host)}</span></td><td class="r">${s.domainOnly ? '<span class="pill mute">—</span>' : upPill(s.uptime)}</td><td class="r">${s.domainOnly ? '—' : s.outageCount}</td><td class="r">${s.alerts.total}</td>${extCols ? (({ pending, security }) => `<td class="r">${pending}</td><td class="r">${security}</td>`)(hook('reportSummary', { pending: '—', security: '—' }, s.cms)) : ''}</tr>`).join('')}</tbody></table></div>` : '';
   const body = sites.map((s, i) => `<section class="rp-site ${multi && i ? 'rp-sep' : ''}">${multi ? `<h1 class="rp-sitehead">${esc(s.name)}</h1>` : ''}${siteSection(s, range, { multi: false })}</section>`).join('\n');
-  const foot = `<footer class="rp-foot">${tr('Rapport généré par {app} le {when}. Période : du {from} au {to}.', { app: esc(appName), when: esc(fmtDateTime(generatedAt, tz)), from: esc(fmtDate(range.from, tz)), to: esc(fmtDate(Math.min(range.to, generatedAt) - 1, tz)) })}</footer>`;
-  return page({ title: tr('Rapport {label} — {title}', { label: range.label, title }), body: head + summary + body + foot, head: '<script src="/report.js" defer></script>' });
+  const foot = `<footer class="rp-foot">${tr('Rapport généré par {app} le {when}. Période : du {from} au {to}.', { app: esc(ag?.name || appName), when: esc(fmtDateTime(generatedAt, tz)), from: esc(fmtDate(range.from, tz)), to: esc(fmtDate(Math.min(range.to, generatedAt) - 1, tz)) })}${ag?.footer ? `<br>${esc(ag.footer)}` : ''}${ag && !ag.hideApp ? `<br>${tr('Propulsé par SuricateWeb')}` : ''}</footer>`;
+  return page({ title: tr('Rapport {label} — {title}', { label: range.label, title }), body: head + summary + body + foot, head: '<script src="/report.js" defer></script>' + brandStyle(ag) });
 }
 
 // ───────────── Page de statut publique ─────────────
