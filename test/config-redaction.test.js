@@ -1,6 +1,6 @@
 // Jetons dans la configuration d'un site : la fiche (GET /api/watches/:id) est lisible par tout compte qui a « site:read »,
 // y compris un invité en lecture seule. Elle ne doit donc révéler aucun secret à qui ne peut pas modifier le site :
-// ni l'adresse secrète de la page d'état, ni ce que l'extension déclare secret (crochet redactConfig, ex. le jeton de lecture du plugin CMS).
+// ni l'adresse secrète de la page d'état, ni les clés de l'extension dont le nom annonce un secret (configForGuest, ex. le jeton de lecture du plugin CMS).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -29,7 +29,7 @@ const READ_ONLY = new Set(['site:read', 'group:read', 'alert:read']);
 const authorize = (ctx, action) => (ctx.user.name === 'owner' ? true : READ_ONLY.has(action));
 // Une extension qui déclare « token » secret dans config.cms.
 const SECRET_URL = 'https://exemple.invalid/widget/secret.json';
-const extension = { detailFields: (_w, { mayEdit } = {}) => (mayEdit ? { secretUrl: SECRET_URL } : {}), redactConfig: (cms) => { const { token, ...rest } = cms || {}; return rest; } };
+const extension = { detailFields: (_w, { restricted } = {}) => (restricted ? {} : { secretUrl: SECRET_URL }) };
 const auth = { authenticate: (req) => USERS[req.headers['x-user']] ?? null, register: ({ route }) => route('GET', '/api/auth', () => ({}), { public: true }) };
 const app = createApp({ auth, authorize, extension });
 const base = `http://127.0.0.1:${await app.listen(0, '127.0.0.1')}`;
@@ -46,15 +46,15 @@ test('le propriétaire (site:update) voit la configuration complète, jetons com
   assert.equal(r.status, 200);
   assert.equal(r.json.config.statusPage.token, STATUS_TOKEN);
   assert.equal(r.json.config.cms.token, CMS_TOKEN);
-  assert.equal(r.json.secretUrl, SECRET_URL, 'le crochet detailFields sait que le lecteur peut modifier');
+  assert.equal(r.json.secretUrl, SECRET_URL, 'le crochet detailFields sait que la vue n\'est pas limitée');
 });
 
-test('un invité en lecture seule ne reçoit aucun jeton : ni page d\'état, ni crochet redactConfig (recherche dans tout le JSON)', async () => {
+test('un invité en lecture seule ne reçoit aucun jeton : ni page d\'état, ni clé secrète de l\'extension (recherche dans tout le JSON)', async () => {
   const r = await get('guest', `/api/watches/${w.id}`);
   assert.equal(r.status, 200);
   assert.ok(!r.text.includes(STATUS_TOKEN), 'jeton de la page d\'état');
   assert.ok(!r.text.includes(CMS_TOKEN), 'jeton de l\'extension');
-  assert.ok(!r.text.includes(SECRET_URL), 'champ détaillé réservé à qui peut modifier (detailFields, mayEdit faux)');
+  assert.ok(!r.text.includes(SECRET_URL), 'champ détaillé réservé à qui peut modifier (detailFields, restricted)');
   assert.equal(r.json.config.statusPage.enabled, true, 'le reste de la configuration reste lisible');
   assert.equal(r.json.config.cms.type, 'wordpress');
 });
@@ -64,7 +64,7 @@ test('la liste des sites ne contient pas non plus ces jetons, pour l\'invité', 
   assert.ok(!r.text.includes(STATUS_TOKEN) && !r.text.includes(CMS_TOKEN));
 });
 
-test('sans le crochet redactConfig, la configuration de l\'extension n\'est pas transmise à un invité (par prudence)', async () => {
+test('même sans extension installée, aucun jeton n\'est transmis à un lecteur sans droit de modification', async () => {
   const bare = createApp({ auth, authorize });
   const b = `http://127.0.0.1:${await bare.listen(0, '127.0.0.1')}`;
   setExtension(null);

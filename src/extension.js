@@ -12,9 +12,9 @@
 //                                           { active, keep(key), evaluated, list:[{ key, severity, title, detail, count }] }
 //                                           active : l'extension s'applique à ce site (sinon ses incidents disparaissent sans message « rétabli »)
 //                                           keep(key) : faux = ce groupe d'incidents est coupé pour ce site ; evaluated : l'état est assez récent pour juger
-//   redactConfig(cms)                       config.cms SANS ses secrets (jetons…), montrée à qui n'a que « site:read » (GET /api/watches/:id) ; absent = config.cms n'est pas transmise à ces lecteurs
 //   listFields(w)                           champs ajoutés à chaque site de la liste (GET /api/watches)
-//   detailFields(w, { mayEdit })            champs ajoutés à la fiche d'un site (GET /api/watches/:id) ; mayEdit faux : lecteur sans « site:update », ne rien y mettre de secret (adresses à jeton…)
+//   detailFields(w, { restricted })         champs ajoutés à la fiche d'un site (GET /api/watches/:id) ; `restricted` : lue par un invité, n'y mettre
+//                                           aucun secret (jeton, adresse privée)
 //   watchSaved({ w, prev, created })        après création / modification d'un site (ex. planifier un premier relevé)
 //   reportData(w, range, now)               données ajoutées au rapport mensuel d'un site (sous `cms`) ; null = rien
 //   followupSections()                      sections ajoutées au rapport de suivi (état du moment, pour soi) : [{ id, label }] ; id en minuscules/chiffres/tirets
