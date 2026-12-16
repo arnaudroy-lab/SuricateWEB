@@ -28,7 +28,8 @@ const USERS = { owner: { user: { id: 1, name: 'owner' }, account: { id: A } }, g
 const READ_ONLY = new Set(['site:read', 'group:read', 'alert:read']);
 const authorize = (ctx, action) => (ctx.user.name === 'owner' ? true : READ_ONLY.has(action));
 // Une extension qui déclare « token » secret dans config.cms.
-const extension = { redactConfig: (cms) => { const { token, ...rest } = cms || {}; return rest; } };
+const SECRET_URL = 'https://exemple.invalid/widget/secret.json';
+const extension = { detailFields: (_w, { mayEdit } = {}) => (mayEdit ? { secretUrl: SECRET_URL } : {}), redactConfig: (cms) => { const { token, ...rest } = cms || {}; return rest; } };
 const auth = { authenticate: (req) => USERS[req.headers['x-user']] ?? null, register: ({ route }) => route('GET', '/api/auth', () => ({}), { public: true }) };
 const app = createApp({ auth, authorize, extension });
 const base = `http://127.0.0.1:${await app.listen(0, '127.0.0.1')}`;
@@ -45,6 +46,7 @@ test('le propriétaire (site:update) voit la configuration complète, jetons com
   assert.equal(r.status, 200);
   assert.equal(r.json.config.statusPage.token, STATUS_TOKEN);
   assert.equal(r.json.config.cms.token, CMS_TOKEN);
+  assert.equal(r.json.secretUrl, SECRET_URL, 'le crochet detailFields sait que le lecteur peut modifier');
 });
 
 test('un invité en lecture seule ne reçoit aucun jeton : ni page d\'état, ni crochet redactConfig (recherche dans tout le JSON)', async () => {
@@ -52,6 +54,7 @@ test('un invité en lecture seule ne reçoit aucun jeton : ni page d\'état, ni 
   assert.equal(r.status, 200);
   assert.ok(!r.text.includes(STATUS_TOKEN), 'jeton de la page d\'état');
   assert.ok(!r.text.includes(CMS_TOKEN), 'jeton de l\'extension');
+  assert.ok(!r.text.includes(SECRET_URL), 'champ détaillé réservé à qui peut modifier (detailFields, mayEdit faux)');
   assert.equal(r.json.config.statusPage.enabled, true, 'le reste de la configuration reste lisible');
   assert.equal(r.json.config.cms.type, 'wordpress');
 });

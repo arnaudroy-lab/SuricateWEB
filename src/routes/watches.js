@@ -50,7 +50,7 @@ export default function register({ route }) {
         server: state.server || '', scripts: state.scripts?.length ?? null, linkHosts: state.linkHosts?.length ?? null,
         baseline: !!state.baseline,
       },
-      ...hook('detailFields', {}, w), // champs de l'extension
+      ...hook('detailFields', {}, w, { mayEdit }), // champs de l'extension (mayEdit faux : lecteur sans droit de modification, pas de secret ni d'adresse secrète)
       pages: w.config.pages.map((p) => {
         const href = resolvePage(w.url, p);
         const st = href ? state.pages?.[href] : null;
