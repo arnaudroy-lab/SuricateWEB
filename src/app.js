@@ -174,7 +174,15 @@ export function createApp({
   const serveStatusPage = createStatusPageHandler({ clientIp });
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://x');
+    // Adresse illisible (« // », « //[ », « /%zz »…) : refusée ici. Ce gestionnaire est asynchrone et personne n'attend sa promesse : une erreur
+    // levée hors du `try` ci-dessous arrêterait tout le processus, sur simple requête d'un visiteur sans compte.
+    let url;
+    try {
+      url = new URL(req.url, 'http://x');
+      decodeURIComponent(url.pathname); // les routes et les fichiers statiques décodent le chemin plus loin
+    } catch {
+      return send(res, 400, { error: 'Adresse invalide' });
+    }
     try {
       const status = req.method === 'GET' && /^\/status\/([A-Za-z0-9_-]{1,80})\/?$/.exec(url.pathname);
       if (status) return await serveStatusPage(req, res, status[1], url.searchParams);
@@ -237,9 +245,11 @@ export function createApp({
       if (out === HANDLED) return;
       send(res, 200, out, ctx.headers);
     } catch (e) {
+      // Réponse déjà commencée : écrire de nouveaux en-têtes lèverait une erreur que rien ne rattrape ici. On coupe la connexion.
+      if (res.headersSent) { console.error(e); res.destroy(); return; }
       if (e instanceof HttpError || e instanceof GroupError) return send(res, e.status, { error: e.message });
       console.error(e);
-      if (!res.headersSent) send(res, 500, { error: 'Erreur interne' });
+      send(res, 500, { error: 'Erreur interne' });
     }
   });
 

@@ -122,3 +122,26 @@ test('flux temps réel : l\'invité ne reçoit pas l\'activité des sites qui ne
   assert.ok(text.includes('PARTAGE'), 'activité du site partagé reçue');
   assert.ok(!text.includes('AUTRE-GROUPE'), 'rien du site non partagé');
 });
+
+test('secrets du site : l\'invité ne reçoit ni jeton d\'extension ni en-têtes personnalisés ; le titulaire reçoit tout, comme avant', async () => {
+  const headers = { authorization: 'Basic SECRET-ENTETE', cookie: 'sid=SECRET-COOKIE' };
+  const cms = { type: 'wordpress', token: 'SECRET-JETON', widgetToken: 'SECRET-WIDGET', health: true };
+  const w = await dbm.createWatch({ name: 'Avec secrets', url: 'https://exemple.invalid/', interval: 60, enabled: false, groupId: g1.id, accountId: A, config: { ...noNet, headers, cms, statusPage: { enabled: false, token: 'SECRET-STATUT-0123456789', title: 'Boutique' } } });
+  try {
+    const invited = await call('ines', 'GET', `/api/watches/${w.id}`);
+    assert.equal(invited.status, 200);
+    assert.ok(!invited.text.includes('SECRET'), 'aucun secret, nulle part dans la réponse');
+    assert.deepEqual(invited.json.config.headers, {});
+    assert.deepEqual(invited.json.config.cms, { type: 'wordpress', health: true }, 'le reste sert à l\'affichage');
+    assert.equal(invited.json.config.mode, 'site');
+    assert.deepEqual(invited.json.config.statusPage, { enabled: false, token: '', title: 'Boutique' });
+    for (const path of ['/api/watches', `/api/watches/${w.id}/report`]) assert.ok(!(await call('ines', 'GET', path)).text.includes('SECRET'), path);
+
+    const owner = (await call('owner', 'GET', `/api/watches/${w.id}`)).json;
+    assert.deepEqual(owner.config, (await dbm.getWatch(w.id)).config, 'configuration complète, inchangée');
+    assert.deepEqual([owner.config.headers, owner.config.cms], [headers, cms]);
+    assert.equal(owner.config.statusPage.token, 'SECRET-STATUT-0123456789');
+  } finally {
+    await dbm.deleteWatch(w.id);
+  }
+});

@@ -13,7 +13,8 @@
 //                                           active : l'extension s'applique à ce site (sinon ses incidents disparaissent sans message « rétabli »)
 //                                           keep(key) : faux = ce groupe d'incidents est coupé pour ce site ; evaluated : l'état est assez récent pour juger
 //   listFields(w)                           champs ajoutés à chaque site de la liste (GET /api/watches)
-//   detailFields(w)                         champs ajoutés à la fiche d'un site (GET /api/watches/:id)
+//   detailFields(w, { restricted })         champs ajoutés à la fiche d'un site (GET /api/watches/:id) ; `restricted` : lue par un invité, n'y mettre
+//                                           aucun secret (jeton, adresse privée)
 //   watchSaved({ w, prev, created })        après création / modification d'un site (ex. planifier un premier relevé)
 //   reportData(w, range, now)               données ajoutées au rapport mensuel d'un site (sous `cms`) ; null = rien
 //   followupSections()                      sections ajoutées au rapport de suivi (état du moment, pour soi) : [{ id, label }] ; id en minuscules/chiffres/tirets

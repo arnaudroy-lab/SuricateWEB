@@ -1,6 +1,7 @@
 // Durcissement : expressions régulières bornées (ReDoS), adresse du client derrière un proxy, flux temps réel et accès retiré.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -171,4 +172,18 @@ test('fetchPage : cookies et en-têtes personnalisés ne suivent pas une redirec
   } finally {
     a.close(); b.close();
   }
+});
+
+// ───────────── Adresse illisible ─────────────
+
+test('adresse illisible : 400, et le serveur répond encore ensuite (il s’arrêtait, sans connexion)', async (t) => {
+  const app = createApp({ auth: { authenticate: () => null, register: ({ route }) => route('GET', '/api/auth', () => ({}), { public: true }) } });
+  const port = await app.listen(0, '127.0.0.1');
+  t.after(() => app.stop());
+  // http.request envoie le chemin tel quel ; fetch le normaliserait avant l'envoi.
+  const status = (path) => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); }).on('error', reject);
+  });
+  for (const path of ['//', '//[', '//[::1', 'http://[', '/%zz', '/api/watches/%E0%A4%A']) assert.equal(await status(path), 400, path);
+  assert.ok([200, 302].includes(await status('/')), 'toujours en service');
 });

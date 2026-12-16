@@ -181,6 +181,18 @@ export const alertRow = (r) => ({
   detail: retranslate(r.detail), snapshotId: r.snapshot_id, prevSnapshotId: r.prev_snapshot_id, read: !!r.read, notified: !!r.notified, notifyError: r.notify_error, maintenance: r.maintenance > 0,
 });
 
+const SECRET_KEY = /token|secret|password|key/i;
+
+/**
+ * Configuration d'un site telle qu'un accès limité (invité) peut la voir : sans les en-têtes personnalisés (Authorization, Cookie…) ni les
+ * secrets de l'extension (jeton du plugin…). Avec eux, un invité en lecture seule agirait directement sur le site surveillé. Sans non plus le jeton de
+ * la page de statut, même désactivée : son adresse, publique, survivrait au retrait de l'invité. Le cœur ne connaît
+ * pas la configuration de l'extension : il écarte toute clé dont le nom annonce un secret. Copie : l'objet d'origine n'est jamais modifié.
+ */
+export function configForGuest(config) {
+  return { ...config, headers: {}, statusPage: { ...config.statusPage, token: '' }, cms: Object.fromEntries(Object.entries(config.cms ?? {}).filter(([k]) => !SECRET_KEY.test(k))) };
+}
+
 export const maskToken = (t) => (t ? t.slice(0, 4) + '••••••••' + t.slice(-4) : '');
 
 /** Réglages tels que l'interface les voit (jeton Telegram masqué). `ctx` apporte l'utilisateur connecté et les infos de l'application. */

@@ -7,7 +7,7 @@ import { removeWatchShots, pruneWatchShots } from '../screenshot.js';
 import { fetchPage, analyze, describeError } from '../checker.js';
 import { bus } from '../events.js';
 import { registrable } from '../util.js';
-import { normalizeUrl, assertUrlAllowed, SELECTOR_CHECK, RESET_KEYS, rememberDomainAck, summarize, buildCtx, stepTimer, watchInput, loadWatch } from './shared.js';
+import { normalizeUrl, assertUrlAllowed, SELECTOR_CHECK, RESET_KEYS, rememberDomainAck, summarize, buildCtx, stepTimer, watchInput, loadWatch, configForGuest } from './shared.js';
 
 export default function register({ route }) {
   route('GET', '/api/watches', async (ctx) => {
@@ -41,7 +41,7 @@ export default function register({ route }) {
     const { state } = w;
     return {
       ...(await summarize(w, await buildCtx(ctx))),
-      config: w.config,
+      config: ctx.data.restricted ? configForGuest(w.config) : w.config,
       createdAt: w.createdAt,
       checks,
       signals: {
@@ -49,7 +49,7 @@ export default function register({ route }) {
         server: state.server || '', scripts: state.scripts?.length ?? null, linkHosts: state.linkHosts?.length ?? null,
         baseline: !!state.baseline,
       },
-      ...hook('detailFields', {}, w), // champs de l'extension
+      ...hook('detailFields', {}, w, { restricted: ctx.data.restricted }), // champs de l'extension
       pages: w.config.pages.map((p) => {
         const href = resolvePage(w.url, p);
         const st = href ? state.pages?.[href] : null;
