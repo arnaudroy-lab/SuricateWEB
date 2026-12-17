@@ -7,7 +7,7 @@
 
 > 📖 **Documentation en ligne** (français et anglais) : <https://docs.suricateweb.fr>
 
-Surveillance de sites web pour webmasters : **détecter un piratage, une défiguration, un remplacement ou un transfert de domaine sans ouvrir le site**, et être alerté sur **Telegram**.
+Surveillance de sites web pour les **agences, les freelances et les hébergeurs** qui gèrent des sites pour d'autres, et pour les webmasters : **détecter un piratage, une défiguration, un remplacement ou un transfert de domaine sans ouvrir le site**, et être alerté sur **Telegram**.
 
 Inspiré de [changedetection.io](https://github.com/dgtlmoon/changedetection.io), mais pensé pour la sécurité plutôt que pour le suivi de prix : en plus du contenu, SuricateWeb surveille ce qui change quand un site est compromis.
 
