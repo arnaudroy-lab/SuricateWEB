@@ -1,5 +1,5 @@
 // Pages d'une extension (crochet `pages()` du module d'interface) : une entrée dans le menu, une adresse /app/<id>, une vue rendue par l'extension.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,6 +13,9 @@ process.env.SURICATE_CAPTURES = '0';
 const dbm = await import('../src/db.js');
 const { createApp } = await import('../src/app.js');
 const { setExtension } = await import('../src/extension.js');
+
+// La base est partagée par les tests du fichier : fermée une seule fois, à la fin.
+after(() => dbm.db.close());
 
 const skip = !findChrome() && 'Chrome/Chromium introuvable';
 
@@ -57,6 +60,38 @@ test('pages d\'extension : entrée de menu, adresse propre, vue rendue ; identif
     await page.close();
     await app.stop();
     setExtension(null);
-    dbm.db.close();
+  }
+});
+
+test('formulaire d\'un site : le crochet formSection reçoit le site modifié (son identifiant)', { skip, timeout: 90000 }, async () => {
+  const module = `export default (UI) => ({
+    formSection: (c, { site }) => {
+      (window.__formSites ||= []).push(site ? site.id : null);
+      return { node: UI.h('div', { class: 'ext-form' }, site ? 'site ' + site.id : 'nouveau site'), read: () => ({}) };
+    },
+  });`;
+  const extension = {
+    name: 'exemple',
+    ui: { script: '/ext-form.js' },
+    publicHandlers: [{ pattern: /^\/ext-form\.js$/, handle: (req, res) => { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(module); } }],
+  };
+  setExtension(extension);
+  const app = createApp({ auth, extension });
+  const base = `http://127.0.0.1:${await app.listen(0, '127.0.0.1')}`;
+  const created = await fetch(`${base}/api/watches`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: 'http://127.0.0.1:9/', name: 'Exemple' }) });
+  assert.equal(created.status, 200, 'le site est créé');
+  const { id } = await created.json();
+  const page = await openPage(`${base}/app/sites/${id}`);
+  const wait = (expr, ms = 8000) => page.run(`new Promise((res, rej) => { const t0 = Date.now(); const i = setInterval(() => { let ok = false; try { ok = !!(${expr}); } catch {} if (ok) { clearInterval(i); res(true); } else if (Date.now() - t0 > ${ms}) { clearInterval(i); rej(new Error('délai dépassé : ' + ${JSON.stringify('${expr}')})); } }, 50); })`);
+  try {
+    await wait('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Modifier")');
+    await page.run('[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Modifier").click()');
+    await wait('document.querySelector(".ext-form")');
+    assert.equal(await page.run('document.querySelector(".ext-form").textContent'), `site ${id}`);
+    assert.deepEqual(await page.run('window.__formSites'), [id]);
+  } finally {
+    await page.close();
+    await app.stop();
+    setExtension(null);
   }
 });

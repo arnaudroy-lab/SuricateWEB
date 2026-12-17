@@ -508,7 +508,7 @@ function empty(icon, title, text, ...actions) {
 //   pages()                      pages de l'application, avec une entrée dans le menu : [{ id, label, icon, render() }] ; `id` est le chemin (/app/<id>)
 //                                (lettres minuscules, chiffres, tirets ; jamais « sites », « alertes » ni « reglages »)
 //   tabs(w)                      onglets d'un site : [{ id, label, icon, badge?: { text, tone }, render() }]
-//   formSection(c, { urlInput }) section du formulaire d'un site : { node, read() → configuration }
+//   formSection(c, { urlInput, site }) section du formulaire d'un site : { node, read() → configuration } ; `site` : le site modifié (identifiant, relevés de l'extension), absent à la création
 //   settingsSection(s)           section des réglages : { node, read() → champs ajoutés à l'enregistrement }
 let EXT = {};
 /** Pages de l'extension valides (un identifiant sûr, qui n'écrase aucune page du cœur). */
@@ -1736,7 +1736,7 @@ function openSiteForm(w, presetUrl = '', presetGroup = null) {
   const toggle = (input, title, desc) => h('label', { class: 'toggle-row' }, h('div', { class: 'tt' }, h('b', {}, title), desc ? h('span', {}, desc) : null), h('span', { class: 'switch' }, input, h('i')));
   // Les groupes « contenu » et « disponibilité » n'ont pas de sens pour un domaine seul : masqués dans ce mode.
   const siteOnly = (el) => (el.setAttribute('data-site-only', ''), el);
-  const extForm = EXT.formSection?.(c, { urlInput: f.url });
+  const extForm = EXT.formSection?.(c, { urlInput: f.url, site: w || null });
   const groups = CHECK_DEFS.map(([g, items], i) => {
     const el = h('div', { class: 'check-group' }, h('h4', {}, g),
       ...items.map(([k, t, d]) => {
