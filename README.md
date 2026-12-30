@@ -6,6 +6,7 @@
 # SuricateWeb
 
 > 📖 **Documentation en ligne** (français et anglais) : <https://docs.suricateweb.fr>
+> 🌐 **Version hébergée, gratuite pour 1 site** : <https://suricateweb.fr> · **Bilan de santé gratuit d'un site** : <https://suricateweb.fr/outils/bilan-de-sante-site>
 
 Surveillance de sites web pour les **agences, les freelances et les hébergeurs** qui gèrent des sites pour d'autres, et pour les webmasters : **détecter un piratage, une défiguration, un remplacement ou un transfert de domaine sans ouvrir le site**, et être alerté sur **Telegram**.
 
@@ -554,6 +555,16 @@ Les noms d'un volume Docker, d'un conteneur ou d'une image (`vigie-data`…) son
 ## Sécurité
 
 Une faille dans SuricateWeb touche potentiellement tous les sites qu'il surveille. Pour en signaler une, utilisez le signalement privé de GitHub (voir [SECURITY.md](SECURITY.md)) et non une issue publique.
+
+## Guides
+
+Pour aller plus loin sur la sécurité d'un site (articles de [suricateweb.fr](https://suricateweb.fr/)) :
+
+- [Détecter un piratage WordPress : les signes et la surveillance](https://suricateweb.fr/detecter-piratage-wordpress)
+- [Site WordPress piraté : que faire dans la première heure](https://suricateweb.fr/blog/site-wordpress-pirate-que-faire)
+- [WooCommerce piraté : que faire pour sa boutique](https://suricateweb.fr/blog/woocommerce-pirate-que-faire)
+- [Comparatif des outils de surveillance de site web](https://suricateweb.fr/comparatif-outils-surveillance-site-web) (UptimeRobot, Wordfence, Sucuri, Visualping, MainWP)
+- [Bilan de santé d'un site : comprendre et agir](https://suricateweb.fr/bilan-de-sante-site)
 
 ## Licence
 
